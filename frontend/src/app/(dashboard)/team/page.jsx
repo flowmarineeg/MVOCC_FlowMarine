@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { FaPlus } from 'react-icons/fa'
+import { FaPlus, FaTimes } from 'react-icons/fa'
 import * as teamApi from '@/services/team'
 import * as rbacApi from '@/services/rbac'
 import { useAuth } from '@/context/AuthContext'
@@ -10,7 +10,7 @@ import { PageLoader } from '@/components/ui/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
 import MemberTable from '@/components/team/MemberTable'
 import InvitationTable from '@/components/team/InvitationTable'
-import InviteModal from '@/components/team/InviteModal'
+import InviteForm from '@/components/team/InviteForm'
 import Modal from '@/components/ui/Modal'
 
 const TABS = [
@@ -156,27 +156,30 @@ export default function TeamPage() {
         </div>
         {canInvite && (
           <button
-            onClick={() => setInviteOpen(true)}
+            onClick={() => setInviteOpen((o) => !o)}
+            aria-expanded={inviteOpen}
             className="flex items-center gap-2 self-start bg-rust px-4 py-2.5 text-sm font-semibold text-card transition-colors hover:bg-rust-dark"
           >
-            <FaPlus /> Invite teammate
+            {inviteOpen ? <><FaTimes /> Hide form</> : <><FaPlus /> Invite teammate</>}
           </button>
         )}
       </div>
 
-      <div className="flex gap-1 border-b border-line">
+      <div className="flex flex-wrap gap-1 border-b border-line" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-4 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
-              tab === t.key ? 'border-b-2 border-rust text-ink' : 'text-muted hover:text-ink'
-            }`}
+            role="tab"
+            aria-selected={tab === t.key}
+            className="tab px-4 py-2.5 text-xs font-semibold"
           >
             {t.label}
           </button>
         ))}
       </div>
+
+      {inviteOpen && <InviteForm onClose={() => setInviteOpen(false)} onInvite={handleInvite} roles={roles} submitting={inviting} />}
 
       {loading ? (
         <PageLoader />
@@ -202,7 +205,6 @@ export default function TeamPage() {
         <InvitationTable invitations={invitations} canInvite={canInvite} onResend={handleResend} onRevoke={handleRevoke} busyId={busyId} />
       )}
 
-      <InviteModal isOpen={inviteOpen} onClose={() => setInviteOpen(false)} onInvite={handleInvite} roles={roles} submitting={inviting} />
 
       <Modal
         isOpen={!!deleteTarget}

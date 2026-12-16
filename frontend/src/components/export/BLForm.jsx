@@ -187,7 +187,7 @@ export default function BLForm({
     for (const k of DATE_FIELDS) fd.append(k, form[k] || '')
     for (const k of NUMBER_FIELDS) fd.append(k, form[k] === '' ? '' : String(form[k]))
     for (const k of SELECT_FIELDS) fd.append(k, form[k] || '')
-    fd.append('siSubmittedToVoAt', form.siSubmittedToVoAt || '')
+    fd.append('siSubmittedToVoAt', form.siSubmittedToVoAt ? new Date(form.siSubmittedToVoAt).toISOString() : '') // zone-less input value -> instant
     fd.append('consigneeToOrder', String(form.consigneeToOrder))
     fd.append('shippersLoadStowCount', String(form.shippersLoadStowCount))
     fd.append('clientConfirmationStatus', form.clientConfirmationStatus)

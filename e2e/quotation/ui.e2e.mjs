@@ -42,8 +42,8 @@ const fieldInput = (labelRe, nth = 0) => page.locator('label').filter({ hasText:
 async function pick(labelRe, optionText, { nth = 0, search } = {}) {
   const root = page.locator('label').filter({ hasText: labelRe }).nth(nth).locator('xpath=..')
   await root.locator('button').first().click()
-  if (search) await root.locator('input[placeholder="Search..."]').fill(search)
-  await root.locator('div.absolute button').filter({ hasText: optionText }).first().click()
+  if (search) await page.locator('[data-select-menu] input[placeholder="Search..."]').fill(search)
+  await page.locator('[data-select-menu] button').filter({ hasText: optionText }).first().click()
 }
 const selectText = (labelRe, nth = 0) => text(page.locator('label').filter({ hasText: labelRe }).nth(nth).locator('xpath=..').locator('button').first())
 const tbl = (title) => page.locator('h3', { hasText: title }).locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]')
@@ -54,6 +54,14 @@ const rowTotal = async (title, label) => (await text(row(title, label).locator('
 const tableTotals = async (title) => (await tbl(title).locator('tfoot td.font-bold div').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim())
 const tableTotal = async (title) => (await tableTotals(title)).join(' + ')
 const currencyOf = (title, label) => tbl(title).getByLabel(`Currency for ${label}`)
+// the custom dropdown: open it and click the option; its button shows the chosen label
+async function choose(trigger, option) {
+  await trigger.click()
+  const search = page.locator('[data-select-menu] input[placeholder="Search..."]')
+  if (await search.count()) await search.fill(option)
+  await page.locator('[data-select-menu]').getByRole('option', { name: option, exact: true }).click()
+}
+const chosen = async (trigger) => (await trigger.textContent()).trim().replace(/^—$/, '')
 const rowCount = (title) => tbl(title).locator('tbody tr').count()
 const profitRow = async (cur) => (await page.locator('[data-testid="profit-table"] tbody tr').filter({ has: page.locator('td', { hasText: new RegExp(`^${cur}$`) }) }).first().locator('td').allTextContents()).map((t) => t.trim())
 const T = { bo: 'Origin Charges — Buying Rate', bd: 'Destination Charges — Buying Rate', so: 'Origin Charges — Selling Rate', sd: 'Destination Charges — Selling Rate' }
@@ -117,9 +125,9 @@ try {
   check('Sales Representative is empty for a non-sales logged-in user (admin)', /^Select/.test(await selectText(/^Sales Representative/)), await selectText(/^Sales Representative/))
   const repRoot = page.locator('label').filter({ hasText: /^Sales Representative/ }).first().locator('xpath=..')
   await repRoot.locator('button').first().click()
-  const repOptions = await repRoot.locator('div.absolute button').allTextContents()
+  const repOptions = await page.locator('[data-select-menu] button').allTextContents()
   check('Sales Representative lists the sales-role user only (not admin / other roles)', repOptions.some((t) => t.includes(salesEmail)) && !repOptions.some((t) => t.includes(process.env.ADMIN_EMAIL)), repOptions.join(' | '))
-  await repRoot.locator('div.absolute button').filter({ hasText: salesEmail }).first().click()
+  await page.locator('[data-select-menu] button').filter({ hasText: salesEmail }).first().click()
   check('Sales Representative can be set to the sales user', (await selectText(/^Sales Representative/)).includes(salesEmail), await selectText(/^Sales Representative/))
 
   // Dangerous goods -> MSDS upload (max 5)
@@ -149,18 +157,22 @@ try {
   await pick(/^Sales Representative/, salesEmail) // the reload above cleared it
   await pick(/^Client Name/, contactsCustomerName, { search: 'Contacts' })
   await cpRoot.locator('button').first().click()
-  const cpOptions = await cpRoot.locator('div.absolute button').allTextContents()
+  const cpOptions = await page.locator('[data-select-menu] button').allTextContents()
   check('contact person lists the client contacts as "name - phone"', cpOptions.some((t) => t.includes('Alice Contact') && t.includes('+20111')) && cpOptions.some((t) => t.includes('Bob Contact') && t.includes('+20222')), cpOptions.join(' | '))
-  await cpRoot.locator('div.absolute button').filter({ hasText: 'Alice Contact' }).click()
+  await page.locator('[data-select-menu] button').filter({ hasText: 'Alice Contact' }).click()
   check('picking a contact fills Contact Phone + Email', (await fieldInput(/^Contact Phone/).inputValue()) === '+20111' && (await fieldInput(/^Contact Email/).inputValue()) === 'alice@example.com')
   // back to the new-client flow used by the rest of this run
   await page.getByRole('button', { name: 'New Client', exact: true }).click()
   check('switching client type clears the contact person', (await selectText(/^Contact Person/)).includes('Select a client first'), await selectText(/^Contact Person/))
   await page.getByRole('button', { name: 'New Client', exact: true }).click()
+  await fieldInput(/^Commodity/).fill('typed before leaving')
   await page.getByRole('button', { name: '+ Create new client' }).click()
+  await page.waitForURL(/\/export\/clients\/new/, { timeout: 90000 })
+  check('New client opens as its own page, not a pop-up', (await vis(page.getByRole('heading', { name: 'New Client' }), 60000)) && (await page.locator('div.fixed.inset-0').count()) === 0)
   await page.locator('label').filter({ hasText: /^Name/ }).locator('xpath=..').locator('input').fill(`E2E UI Client ${RUN}`)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  check('inline New Client modal creates a client (nested-form regression)', await vis(page.getByText('(new client)')))
+  check('saving returns to the quotation with the client selected', (await vis(page.getByText('(new client)'), 60000)) && /\/export\/quotations\/new/.test(page.url()), page.url())
+  check('what was typed before leaving is still there', (await fieldInput(/^Commodity/).inputValue()) === 'typed before leaving')
   await fieldInput(/^Commodity/).fill('E2E UI Commodity')
   await fieldInput(/^Validity Date/).fill(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))
   await pick(/^Incoterms/, 'FOB')
@@ -179,7 +191,7 @@ try {
 
   // ─── 4. Auto-detected size columns follow the selected containers ───
   await page.locator('button', { hasText: 'Select container type' }).first().click()
-  await page.locator('div.absolute button', { hasText: '20DC' }).first().click()
+  await page.locator('[data-select-menu] button', { hasText: '20DC' }).first().click()
   await page.locator('input[placeholder="Qty"]').first().fill('2')
   check('20DC selected -> "20 ft" columns appear in all 4 tables', (await page.locator('thead th', { hasText: /^20 ft$/ }).count()) === 4)
   check('20DC selected -> NO "40 ft" columns yet', (await page.locator('thead th', { hasText: /^40 ft$/ }).count()) === 0)
@@ -194,13 +206,13 @@ try {
   await row0.getByLabel('Net weight (kg)').fill('1000')
   await page.getByRole('button', { name: /Add another type/ }).click()
   await page.locator('button', { hasText: 'Select container type' }).first().click()
-  await page.locator('div.absolute button', { hasText: '40HC' }).first().click()
+  await page.locator('[data-select-menu] button', { hasText: '40HC' }).first().click()
   await page.locator('input[placeholder="Qty"]').nth(1).fill('1')
   check('adding 40HC -> "40 ft" columns appear in all 4 tables', (await page.locator('thead th', { hasText: /^40 ft$/ }).count()) === 4)
   check('QTY auto-detected: 40ft qty placeholder = 1', (await cell(T.bo, 'Ocean Freight', 3).getAttribute('placeholder')) === '1')
   check('origin table has the 6 required lines', (await tbl(T.bo).locator('tbody tr').count()) === 6)
   check('destination table has the 5 required lines (CIC and CMC are gone)', (await tbl(T.bd).locator('tbody tr').count()) === 5)
-  check('every row has its own currency column, defaulting to USD', (await page.locator('thead th', { hasText: /^Currency$/ }).count()) === 4 && (await currencyOf(T.bo, 'Ocean Freight').inputValue()) === 'USD')
+  check('every row has its own currency column, defaulting to USD', (await page.locator('thead th', { hasText: /^Currency$/ }).count()) === 4 && (await chosen(currencyOf(T.bo, 'Ocean Freight'))) === 'USD')
   for (const l of ['Ocean Freight', 'DG Surcharge', 'THC', 'BL', 'Telex', 'Documentation']) if (!(await row(T.bo, l).count())) check(`origin line ${l}`, false)
   for (const l of ['Admin Fee', 'DTHC', 'LOLO', 'Import Service Fee', 'DO']) if (!(await row(T.bd, l).count())) check(`destination line ${l}`, false)
 
@@ -234,7 +246,7 @@ try {
   await put(T.so, 'BL', 0, 100); await put(T.so, 'BL', 1, 1)
   // Selling Destination is view-only: it just follows the Buying one.
   check('Selling Destination table is view-only (rates + currency disabled; only the Bill to / Payment selects stay editable; no add/remove/restore)',
-    (await tbl(T.sd).locator('input:enabled, select:enabled').evaluateAll((els) => els.every((e) => /^(Bill to|Payment) for /.test(e.getAttribute('aria-label') || '')))) && (await tbl(T.sd).getByRole('button', { name: /Remove|Add charge line/ }).count()) === 0 && (await tbl(T.sd).getByLabel('Restore a removed row').count()) === 0)
+    (await tbl(T.sd).locator('input:enabled, button[aria-haspopup]:enabled').evaluateAll((els) => els.every((e) => /^(Bill to|Payment) for /.test(e.getAttribute('aria-label') || '')))) && (await tbl(T.sd).getByRole('button', { name: /Remove|Add charge line/ }).count()) === 0 && (await tbl(T.sd).getByLabel('Restore a removed row').count()) === 0)
   check('...and shows the Buying destination rates (DTHC 30 / 60)', (await cell(T.sd, 'DTHC', 0).inputValue()) === '30' && (await cell(T.sd, 'DTHC', 2).inputValue()) === '60')
   check('Selling Origin stays editable', (await tbl(T.so).locator('input:enabled').count()) > 0)
   check('Selling edits do NOT flow back to Buying (buying OF still 100 / 200, THC 10 / 20)',
@@ -254,17 +266,17 @@ try {
   await shot(page, '1-filled-tables')
 
   // ─── 7. Per-row currency: totals grouped per currency, no conversion ─
-  await currencyOf(T.bo, 'BL').selectOption('EGP')
-  check('changing a Buying row currency is mirrored onto the Selling row', (await currencyOf(T.so, 'BL').inputValue()) === 'EGP')
+  await choose(currencyOf(T.bo, 'BL'), 'EGP')
+  check('changing a Buying row currency is mirrored onto the Selling row', (await chosen(currencyOf(T.so, 'BL'))) === 'EGP')
   check('buying origin total groups each currency together: USD 450.00 + EGP 50.00', (await tableTotal(T.bo)) === 'USD 450.00 + EGP 50.00', await tableTotal(T.bo))
   check('selling origin total groups each currency together: USD 880.00 + EGP 100.00', (await tableTotal(T.so)) === 'USD 880.00 + EGP 100.00', await tableTotal(T.so))
   const usd2 = await profitRow('USD'), egp2 = await profitRow('EGP')
   check('profit per currency — USD: 570.00 / 1,000.00 / 430.00 / 43.00%', usd2[1] === '570.00' && usd2[2] === '1,000.00' && usd2[3] === '430.00' && usd2[4] === '43.00%', usd2.join(' | '))
   check('profit per currency — EGP: 50.00 / 100.00 / 50.00 / 50.00% (never converted into USD)', egp2[1] === '50.00' && egp2[2] === '100.00' && egp2[3] === '50.00' && egp2[4] === '50.00%', egp2.join(' | '))
   check('no exchange-rate / conversion inputs remain, and no Valid Until', (await page.locator('input[step="0.0001"]').count()) === 0 && (await page.locator('label', { hasText: /Exchange Rate|Valid Until/ }).count()) === 0)
-  await currencyOf(T.so, 'BL').selectOption('USD')
-  check('changing a Selling row currency does NOT change Buying', (await currencyOf(T.bo, 'BL').inputValue()) === 'EGP')
-  await currencyOf(T.so, 'BL').selectOption('EGP')
+  await choose(currencyOf(T.so, 'BL'), 'USD')
+  check('changing a Selling row currency does NOT change Buying', (await chosen(currencyOf(T.bo, 'BL'))) === 'EGP')
+  await choose(currencyOf(T.so, 'BL'), 'EGP')
 
   // value sync one-way, then removing rows (data row asks for confirmation)
   await put(T.bo, 'DG Surcharge', 0, 3)
@@ -277,7 +289,7 @@ try {
   await row(T.so, 'DG Surcharge').getByRole('button', { name: 'Remove DG Surcharge row' }).click()
   check('a standard row (even with data) can be removed from each table independently', (await row(T.bo, 'DG Surcharge').count()) === 0 && (await row(T.so, 'DG Surcharge').count()) === 0 && (await rowCount(T.bo)) === 6 && (await rowCount(T.so)) === 5)
   check('removed rows no longer count (profit unchanged: USD 570.00 / 1,000.00)', (await profitRow('USD'))[1] === '570.00' && (await profitRow('USD'))[2] === '1,000.00')
-  await tbl(T.bo).getByLabel('Restore a removed row').selectOption({ label: 'DG Surcharge' })
+  await choose(tbl(T.bo).getByLabel('Restore a removed row'), 'DG Surcharge')
   check('a removed standard row can be restored (empty), and comes back on Selling too', (await row(T.bo, 'DG Surcharge').count()) === 1 && (await cell(T.bo, 'DG Surcharge', 0).inputValue()) === '' && (await row(T.so, 'DG Surcharge').count()) === 1)
   await row(T.bo, 'Documentation').getByRole('button', { name: 'Remove Documentation row' }).click() // empty row -> no confirm; stays removed through save
   check('removing an unused standard row needs no confirmation', (await row(T.bo, 'Documentation').count()) === 0 && (await rowCount(T.bo)) === 6)
@@ -302,7 +314,7 @@ try {
   check('detail: quotation no shown in header', await page.getByText(qNo).first().isVisible())
   check('detail: BL qty override 1 persisted', (await cell(T.bo, 'BL', 1).inputValue()) === '1')
   check('detail: custom "Seal" line persisted', (await tbl(T.bo).locator('tbody tr').last().locator('input').nth(0).inputValue()) === 'Seal')
-  check('detail: per-row EGP currency persisted on BL (buying + selling)', (await currencyOf(T.bo, 'BL').inputValue()) === 'EGP' && (await currencyOf(T.so, 'BL').inputValue()) === 'EGP')
+  check('detail: per-row EGP currency persisted on BL (buying + selling)', (await chosen(currencyOf(T.bo, 'BL'))) === 'EGP' && (await chosen(currencyOf(T.so, 'BL'))) === 'EGP')
   check('detail: the removed Documentation row stays removed, and can be restored', (await row(T.bo, 'Documentation').count()) === 0 && (await tbl(T.bo).getByLabel('Restore a removed row').count()) === 1)
   const usd3 = await profitRow('USD')
   check('detail: live profit table matches the server (USD 570.00 / 1,000.00)', usd3[1] === '570.00' && usd3[2] === '1,000.00', usd3.join(' | '))
@@ -420,24 +432,24 @@ check('DB: status rejected + reason saved', rejDoc?.status === 'rejected' && rej
   // reefer / out-of-gauge inputs follow the container type
   check('no reefer / out-of-gauge inputs before a matching container is chosen', !/Set Temperature|Out-of-Gauge/.test(await labelsNow()))
   await page.locator('button', { hasText: 'Select container type' }).first().click()
-  await page.locator('div.absolute button', { hasText: '40RF' }).first().click()
+  await page.locator('[data-select-menu] button', { hasText: '40RF' }).first().click()
   check('picking a reefer type (40RF) shows Set Temperature + Ventilation & Humidity', /Set Temperature/.test(await labelsNow()) && /Ventilation/.test(await labelsNow()), await labelsNow())
   await page.locator('button', { hasText: /40RF/ }).first().click()
-  await page.locator('div.absolute button', { hasText: '20OT' }).first().click()
+  await page.locator('[data-select-menu] button', { hasText: '20OT' }).first().click()
   check('swapping it for an open-top (20OT) shows Out-of-Gauge Dimensions and hides the reefer inputs', /Out-of-Gauge/.test(await labelsNow()) && !/Set Temperature/.test(await labelsNow()), await labelsNow())
   await page.locator('button', { hasText: /20OT/ }).first().click()
-  await page.locator('div.absolute button', { hasText: '20DC' }).first().click()
+  await page.locator('[data-select-menu] button', { hasText: '20DC' }).first().click()
   check('a plain 20DC shows neither', !/Set Temperature|Out-of-Gauge/.test(await labelsNow()))
 
   // per-line payable-to / bill-to / payment columns
   check('Buying tables carry a "Payable to" column; Selling tables carry "Bill to" + "Payment"',
     (await page.locator('thead th', { hasText: /^Payable to$/ }).count()) === 2 && (await page.locator('thead th', { hasText: /^Bill to$/ }).count()) === 2 && (await page.locator('thead th', { hasText: /^Payment$/ }).count()) === 2)
-  await tbl(T.bo).getByLabel('Payable type for Ocean Freight').selectOption('Carrier')
+  await choose(tbl(T.bo).getByLabel('Payable type for Ocean Freight'), 'Carrier')
   await tbl(T.bo).getByLabel('Payable to for Ocean Freight').fill('E2E Shipping Line')
   check('Payable to is editable per line (type + vendor)', (await tbl(T.bo).getByLabel('Payable to for Ocean Freight').inputValue()) === 'E2E Shipping Line')
-  check('...and is NOT copied to the Selling table (only the rates sync)', (await tbl(T.so).getByLabel('Bill to for Ocean Freight').inputValue()) === '')
-  await tbl(T.sd).getByLabel('Bill to for DTHC').selectOption('Consignee')
-  check('Selling Destination stays view-only for rates but Bill to is still editable', (await tbl(T.sd).getByLabel('Bill to for DTHC').inputValue()) === 'Consignee' && await cell(T.sd, 'DTHC', 0).isDisabled())
+  check('...and is NOT copied to the Selling table (only the rates sync)', (await chosen(tbl(T.so).getByLabel('Bill to for Ocean Freight'))) === '')
+  await choose(tbl(T.sd).getByLabel('Bill to for DTHC'), 'Consignee')
+  check('Selling Destination stays view-only for rates but Bill to is still editable', (await chosen(tbl(T.sd).getByLabel('Bill to for DTHC'))) === 'Consignee' && await cell(T.sd, 'DTHC', 0).isDisabled())
 
   // carrier list is filtered by the POD, available stock is shown
   const [portA, portB] = ports
@@ -447,9 +459,9 @@ check('DB: status rejected + reason saved', rejDoc?.status === 'rejected' && rej
   await pick(/^POD/, portB.code)
   const carrierRoot = page.locator('label').filter({ hasText: /^Select Carrier/ }).locator('xpath=..')
   await carrierRoot.locator('button').first().click()
-  const carrierOptions = await carrierRoot.locator('div.absolute button').allTextContents()
+  const carrierOptions = await page.locator('[data-select-menu] button').allTextContents()
   check('carrier list hides a carrier that does not serve the chosen POD', !!narrowName && !carrierOptions.some((t) => t.includes(narrowName)), carrierOptions.join(' | '))
-  await carrierRoot.locator('div.absolute button').filter({ hasText: nvocc.code }).first().click()
+  await page.locator('[data-select-menu] button').filter({ hasText: nvocc.code }).first().click()
   check('available-stock indicator appears for the chosen carrier (informational)', await vis(page.getByTestId('stock-indicator'), 15000))
 
   // credit hold hides the customer
@@ -458,17 +470,17 @@ check('DB: status rejected + reason saved', rejDoc?.status === 'rejected' && rej
   await page.getByText('1. Client Request Data').waitFor({ timeout: 90000 })
   const clientRoot = page.locator('label').filter({ hasText: /^Client Name/ }).locator('xpath=..')
   await clientRoot.locator('button').first().click()
-  await clientRoot.locator('input[placeholder="Search..."]').fill('Held')
-  check('a customer on credit hold is not offered in the client dropdown', !!heldCust.json?.data && (await clientRoot.locator('div.absolute button').filter({ hasText: 'Held' }).count()) === 0)
+  await page.locator('[data-select-menu] input[placeholder="Search..."]').fill('Held')
+  check('a customer on credit hold is not offered in the client dropdown', !!heldCust.json?.data && (await page.locator('[data-select-menu] button').filter({ hasText: 'Held' }).count()) === 0)
 
-  // detail page: PDF, duplicate, revise, expiry
+  // detail page: PDF, revise, expiry
   const q6 = await api('POST', '/export/quotations', ready6)
   seedIds.push(q6.json.data._id)
   await api('PUT', `/export/quotations/${q6.json.data._id}/status`, { status: 'sent' })
   await page.goto(`${WEB}/export/quotations/${q6.json.data._id}`)
   await page.getByText('Created At').waitFor({ timeout: 90000 })
-  check('detail: Download PDF, Duplicate and Revise are offered for a sent quotation',
-    (await page.getByRole('button', { name: /Download PDF/ }).count()) === 1 && (await page.getByRole('button', { name: /Duplicate/ }).count()) === 1 && (await page.getByRole('button', { name: /Revise/ }).count()) === 1)
+  check('detail: Download PDF and Revise are offered for a sent quotation, and there is no Duplicate button',
+    (await page.getByRole('button', { name: /Download PDF/ }).count()) === 1 && (await page.getByRole('button', { name: /Duplicate/ }).count()) === 0 && (await page.getByRole('button', { name: /Revise/ }).count()) === 1)
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }).catch(() => null), page.getByRole('button', { name: /Download PDF/ }).click()])
   check('Download PDF delivers <quotationNo>.pdf', !!download && download.suggestedFilename() === `${q6.json.data.quotationNo}.pdf`, download?.suggestedFilename())
   await page.getByRole('button', { name: /Revise/ }).click()
@@ -478,10 +490,6 @@ check('DB: status rejected + reason saved', rejDoc?.status === 'rejected' && rej
   await page.goto(`${WEB}/export/quotations/${q6.json.data._id}`)
   await page.getByText('Created At').waitFor({ timeout: 60000 })
   check('the original shows the "replaced by a newer revision" banner and loses Revise', await vis(page.getByTestId('superseded'), 10000) && (await page.getByRole('button', { name: /Revise/ }).count()) === 0)
-  await page.getByRole('button', { name: /Duplicate/ }).click()
-  await page.waitForURL((u) => !u.pathname.endsWith(q6.json.data._id) && /quotations\/[0-9a-f]{24}$/.test(u.pathname), { timeout: 30000 }).catch(() => {})
-  await page.getByText('Created At').waitFor({ timeout: 60000 })
-  check('Duplicate opens a new draft with its own number', !page.url().includes(q6.json.data._id) && (await page.getByText('draft', { exact: false }).count()) > 0, page.url())
 
   const qx = await api('POST', '/export/quotations', { ...ready6, inquiryDate: new Date(Date.now() - 9 * 86400000).toISOString().slice(0, 10), validityDate: new Date(Date.now() - 86400000).toISOString().slice(0, 10) })
   seedIds.push(qx.json.data._id)

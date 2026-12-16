@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
 import { FaTimes, FaPlus, FaTrash } from 'react-icons/fa'
+import Select from '@/components/ui/Select'
 
 // Field types: text (default) | email | number | date | select | multiselect | country | governorate | city | file | contacts
 //  - select:      `options` is a string[] or [{ value, label }]
@@ -20,6 +20,8 @@ const EMPTY_CONTACT = { name: '', title: '', email: '', phone: '' }
 
 const normalizeOptions = (options = []) => options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))
 
+const toOptions = (list) => list.map((n) => ({ value: n, label: n }))
+
 const initialValue = (field, item) => {
   const raw = item?.[field.key]
   if (field.type === 'file') return null
@@ -34,7 +36,8 @@ const initialValue = (field, item) => {
   return raw || ''
 }
 
-export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fields, title, saving = false }) {
+// Add / edit form for a master-data record, shown inline on the page.
+export default function MasterDataForm({ onClose, onSave, item, fields, title, saving = false }) {
   const [values, setValues] = useState(() =>
     fields.reduce((acc, f) => ({ ...acc, [f.key]: initialValue(f, item) }), {})
   )
@@ -53,6 +56,11 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
   }, [needsGeo])
 
   const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }))
+  const pick = (key) => (value) => setValues((v) => ({ ...v, [key]: value }))
+
+  // the form sits above the table, so bring it into view when a row further down is edited
+  const panelRef = useRef(null)
+  useEffect(() => { panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [])
 
   const countryOptions = (current) => {
     const names = geo ? geo.Country.getAllCountries().map((c) => c.name) : []
@@ -74,9 +82,10 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
     return [...new Set(names)].sort((a, b) => a.localeCompare(b))
   }
 
-  const setCountry = (field) => (e) => {
+  // picking another country clears its governorate / city
+  const pickCountry = (field) => (value) => {
     const dependents = fields.filter((f) => (f.type === 'governorate' || f.type === 'city') && f.countryKey === field.key).map((f) => f.key)
-    setValues((v) => ({ ...v, [field.key]: e.target.value, ...Object.fromEntries(dependents.map((k) => [k, ''])) }))
+    setValues((v) => ({ ...v, [field.key]: value, ...Object.fromEntries(dependents.map((k) => [k, ''])) }))
   }
 
   const setContact = (key, index, prop) => (e) =>
@@ -87,6 +96,12 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    // the custom dropdowns have no built-in "required" check
+    const unpicked = fields.find((f) => ['select', 'country', 'governorate', 'city'].includes(f.type) && f.required !== false && !values[f.key] && (!f.countryKey || values[f.countryKey]))
+    if (unpicked) {
+      setError(`${unpicked.label} is required`)
+      return
+    }
     const payload = { ...values }
     fields.forEach((f) => {
       // A row the user added but never filled in is noise, not a contact.
@@ -134,10 +149,8 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
 
     if (f.type === 'country') {
       return (
-        <select value={values[f.key]} onChange={setCountry(f)} required={required} className={inputCls}>
-          <option value="">{geo ? 'Select…' : 'Loading…'}</option>
-          {countryOptions(values[f.key]).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        <Select searchable clearable={!required} ariaLabel={f.label} placeholder={geo ? 'Select…' : 'Loading…'}
+          options={toOptions(countryOptions(values[f.key]))} value={values[f.key]} onChange={pickCountry(f)} />
       )
     }
 
@@ -149,10 +162,9 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
       }
       const options = values[f.key] && !states.includes(values[f.key]) ? [values[f.key], ...states] : states
       return (
-        <select value={values[f.key]} onChange={set(f.key)} required={required} disabled={!values[f.countryKey]} className={`${inputCls} disabled:opacity-50`}>
-          <option value="">{values[f.countryKey] ? 'Select…' : 'Select a country first'}</option>
-          {options.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        <Select searchable clearable={!required} ariaLabel={f.label} disabled={!values[f.countryKey]}
+          placeholder={values[f.countryKey] ? 'Select…' : 'Select a country first'}
+          options={toOptions(options)} value={values[f.key]} onChange={pick(f.key)} />
       )
     }
 
@@ -164,10 +176,9 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
       }
       const options = values[f.key] && !cities.includes(values[f.key]) ? [values[f.key], ...cities] : cities
       return (
-        <select value={values[f.key]} onChange={set(f.key)} required={required} disabled={!values[f.countryKey]} className={`${inputCls} disabled:opacity-50`}>
-          <option value="">{values[f.countryKey] ? 'Select…' : 'Select a country first'}</option>
-          {options.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        <Select searchable clearable={!required} ariaLabel={f.label} disabled={!values[f.countryKey]}
+          placeholder={values[f.countryKey] ? 'Select…' : 'Select a country first'}
+          options={toOptions(options)} value={values[f.key]} onChange={pick(f.key)} />
       )
     }
 
@@ -224,11 +235,10 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
     }
 
     if (f.type === 'select') {
+      const options = normalizeOptions(f.options)
       return (
-        <select value={values[f.key]} onChange={set(f.key)} required={required} className={inputCls}>
-          <option value="">Select…</option>
-          {normalizeOptions(f.options).map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-        </select>
+        <Select searchable={options.length > 8} clearable={!required} ariaLabel={f.label} placeholder="Select…"
+          options={options} value={values[f.key]} onChange={pick(f.key)} />
       )
     }
 
@@ -238,27 +248,17 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
   const wide = fields.length > 4
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-ink/40" onClick={onClose} />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.15 }}
-            className={`relative z-10 max-h-[90vh] w-full overflow-y-auto border border-ink/30 bg-card p-6 shadow-xl ${wide ? 'max-w-3xl' : 'max-w-sm'}`}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold uppercase tracking-wide text-ink">{title}</h3>
-              <button onClick={onClose} className="text-muted transition-colors hover:text-ink">
-                <FaTimes />
-              </button>
-            </div>
+    <section ref={panelRef} data-testid="form-panel" aria-label={title} className="card-surface border border-line bg-card p-5 sm:p-6">
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-base font-semibold text-ink">{title}</h3>
+        <button type="button" onClick={onClose} aria-label="Close form" className="text-muted transition-colors hover:text-ink">
+          <FaTimes />
+        </button>
+      </div>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className={`grid grid-cols-1 gap-4 ${wide ? 'sm:grid-cols-2' : ''}`}>
+              <div className={`grid grid-cols-1 gap-4 ${wide ? 'sm:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
                 {fields.map((f) => (
-                  <div key={f.key} className={f.type === 'contacts' || f.type === 'multiselect' ? 'sm:col-span-2' : ''}>
+                  <div key={f.key} className={f.type === 'contacts' || f.type === 'multiselect' ? 'col-span-full' : ''}>
                     <label className={labelCls}>
                       {f.label} {f.required !== false && f.type !== 'contacts' && f.type !== 'multiselect' && <span className="text-rust">*</span>}
                     </label>
@@ -270,14 +270,11 @@ export default function MasterDataFormModal({ isOpen, onClose, onSave, item, fie
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full bg-rust px-4 py-2.5 text-sm font-semibold text-card transition-colors hover:bg-rust-dark disabled:opacity-50"
+                className="bg-rust px-4 py-2.5 text-sm font-semibold text-card transition-colors hover:bg-rust-dark disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </form>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+    </section>
   )
 }

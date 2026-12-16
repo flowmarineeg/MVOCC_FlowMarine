@@ -35,6 +35,12 @@ export const getMe = async (userId) => {
   return sanitize(user)
 }
 
+export const updateProfile = async (userId, { name }) => {
+  const user = await User.findByIdAndUpdate(userId, { name }, { new: true, runValidators: true }).populate(POPULATE_ROLE)
+  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 })
+  return sanitize(user)
+}
+
 export const forgotPassword = async ({ email }) => {
   const user = await User.findOne({ email: email.toLowerCase() })
   if (!user || user.status !== 'active') return // silent — no account-enumeration leak
@@ -45,7 +51,11 @@ export const forgotPassword = async ({ email }) => {
   await user.save()
 
   const resetLink = `${process.env.CLIENT_URL}/reset-password/${rawToken}`
-  await sendPasswordResetEmail({ to: user.email, name: user.name, resetLink })
+  // A mail failure must not reach the caller: only real accounts get this far, so an error here
+  // would tell them which addresses exist.
+  await sendPasswordResetEmail({ to: user.email, name: user.name, resetLink }).catch((err) =>
+    console.error('Password reset email failed:', err.message)
+  )
 }
 
 export const resetPassword = async ({ token, password }) => {
@@ -68,7 +78,8 @@ export const changePassword = async (userId, { currentPassword, newPassword }) =
   if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 })
 
   const match = await comparePassword(currentPassword, user.passwordHash)
-  if (!match) throw Object.assign(new Error('Current password is incorrect'), { statusCode: 401 })
+  // 400, not 401: the web app treats any 401 as an expired session and leaves the page
+  if (!match) throw Object.assign(new Error('Current password is incorrect'), { statusCode: 400 })
 
   user.passwordHash = await hashPassword(newPassword)
   await user.save()

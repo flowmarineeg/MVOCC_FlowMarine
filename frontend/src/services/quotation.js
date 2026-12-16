@@ -49,9 +49,6 @@ export const deleteQuotation = (id) =>
 export const reviseQuotation = (id) =>
   api.post(`/export/quotations/${id}/revise`).then((r) => r.data.data)
 
-export const duplicateQuotation = (id) =>
-  api.post(`/export/quotations/${id}/duplicate`).then((r) => r.data.data)
-
 // Client-facing PDF (selling side only).
 export const downloadPdf = async (quotation) => {
   const res = await api.get(`/export/quotations/${quotation._id}/pdf`, { responseType: 'blob' })

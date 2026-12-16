@@ -31,6 +31,8 @@ export const PERMISSIONS = [
   { key: 'role:delete', label: 'Delete roles', group: 'RBAC' },
 
   { key: 'auditLog:read', label: 'View audit log', group: 'Audit' },
+
+  { key: 'settings:email', label: 'Manage email (SMTP) settings', group: 'Settings' },
 ]
 
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key)

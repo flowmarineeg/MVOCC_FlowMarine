@@ -60,7 +60,9 @@ function UnitCard({ unit, booking, tare, locked, canUpdate, onSaved }) {
   const save = async () => {
     setSaving(true)
     try {
-      const res = await stockApi.saveContainerUnit(unit._id, d)
+      // datetime-local values carry no time zone: send the instant, or the server reads them in its own zone
+      const toIso = (v) => (v ? new Date(v).toISOString() : v)
+      const res = await stockApi.saveContainerUnit(unit._id, { ...d, vgmSubmittedAt: toIso(d.vgmSubmittedAt), gateOutDate: toIso(d.gateOutDate), gateInDate: toIso(d.gateInDate) })
       setWarnings(res.warnings || [])
       setD(draftOf(res.unit))
       toast(`${unit.containerNumber} saved`, 'success')
@@ -182,7 +184,7 @@ export default function ContainerGrid({ booking, containerTypes = [], locked = f
       .then((rows) => { if (!cancelled) setUnits([...rows].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [booking._id, version])
+  }, [booking._id, booking.hblIssuedAt, version]) // issuing the HBL moves the units to Departed
 
   if (loading) return <p className="text-sm text-muted">Loading allocated containers…</p>
   if (units.length === 0) return <p className="text-sm text-muted">No containers allocated yet.</p>

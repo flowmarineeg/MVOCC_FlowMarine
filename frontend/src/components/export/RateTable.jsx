@@ -4,6 +4,7 @@ import { CURRENCY_CODES } from '@/constants/currencies'
 import { lineCurrency, lineSizeTotal, lineTotal, tableTotalsByCurrency } from '@/utils/quotationCalc'
 import { newUid } from '@/utils/quotationSync'
 import { PAYABLE_TYPES, BILL_TO_TYPES, PAYMENT_RESPONSIBILITIES } from '@/constants/quotationRates'
+import Select from '@/components/ui/Select'
 
 const fmt = (n) => (Number.isFinite(n) ? n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00')
 
@@ -171,17 +172,16 @@ export default function RateTable({ title, lines, value, onChange, sizes, qtyByS
             + Add charge line
           </button>
           {hiddenLines.length > 0 && (
-            <select
-              aria-label="Restore a removed row"
-              value=""
-              onChange={(e) => restoreStandard(e.target.value)}
-              className="border border-ink/30 bg-card px-2 py-1 font-mono text-xs text-ink focus:outline-none focus:ring-1 focus:ring-rust"
-            >
-              <option value="">Restore removed row…</option>
-              {hiddenLines.map(({ key, label }) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
-            </select>
+            <div className="w-56">
+              <Select
+                size="sm"
+                ariaLabel="Restore a removed row"
+                placeholder="Restore removed row…"
+                options={hiddenLines.map(({ key, label }) => ({ value: key, label }))}
+                value=""
+                onChange={restoreStandard}
+              />
+            </div>
           )}
         </div>
       )}
@@ -190,25 +190,23 @@ export default function RateTable({ title, lines, value, onChange, sizes, qtyByS
   )
 }
 
-// Native <select>: a custom dropdown would be clipped by the table's own
-// horizontal-scroll wrapper. The blank option leaves the row unselected.
+// The blank option leaves the row unselected.
 function CurrencyCell({ value, onChange, label, disabled = false }) {
   const current = lineCurrency({ currency: value })
-  const known = CURRENCY_CODES.includes(current)
+  const codes = current && !CURRENCY_CODES.includes(current) ? [current, ...CURRENCY_CODES] : CURRENCY_CODES
   return (
-    <select
-      aria-label={`Currency for ${label}`}
-      value={current}
-      onChange={(e) => onChange(e.target.value)}
-      disabled={disabled}
-      className="w-24 border border-ink/30 bg-card px-1.5 py-1.5 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-rust disabled:cursor-not-allowed disabled:bg-paper/60"
-    >
-      <option value="">—</option>
-      {!known && current && <option value={current}>{current}</option>}
-      {CURRENCY_CODES.map((c) => (
-        <option key={c} value={c}>{c}</option>
-      ))}
-    </select>
+    <div className="w-24">
+      <Select
+        size="sm"
+        searchable
+        disabled={disabled}
+        ariaLabel={`Currency for ${label}`}
+        placeholder="—"
+        options={[{ value: '', label: '—' }, ...codes.map((c) => ({ value: c, label: c }))]}
+        value={current}
+        onChange={onChange}
+      />
+    </div>
   )
 }
 
@@ -256,7 +254,6 @@ function SizeCells({ line, size, qtyBySize, setField, disabled = false }) {
   )
 }
 
-const metaSelectCls = 'border border-ink/30 bg-card px-1.5 py-1.5 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-rust'
 
 // Who the agent pays (buying) / who is billed and when (selling) for this line.
 function MetaCells({ meta, line, label, setField }) {
@@ -264,10 +261,9 @@ function MetaCells({ meta, line, label, setField }) {
     return (
       <td className="border-l border-ink/20 px-2 py-1.5">
         <div className="flex gap-1">
-          <select aria-label={`Payable type for ${label}`} value={line.payableType ?? ''} onChange={(e) => setField('payableType', e.target.value)} className={`w-24 ${metaSelectCls}`}>
-            <option value="">—</option>
-            {PAYABLE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          <div className="w-24">
+            <Select size="sm" ariaLabel={`Payable type for ${label}`} placeholder="—" options={[{ value: '', label: '—' }, ...PAYABLE_TYPES.map((v) => ({ value: v, label: v }))]} value={line.payableType ?? ''} onChange={(v) => setField('payableType', v)} />
+          </div>
           <input
             aria-label={`Payable to for ${label}`}
             value={line.payableTo ?? ''}
@@ -283,16 +279,14 @@ function MetaCells({ meta, line, label, setField }) {
     return (
       <>
         <td className="border-l border-ink/20 px-2 py-1.5">
-          <select aria-label={`Bill to for ${label}`} value={line.billTo ?? ''} onChange={(e) => setField('billTo', e.target.value)} className={`w-28 ${metaSelectCls}`}>
-            <option value="">—</option>
-            {BILL_TO_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          <div className="w-28">
+            <Select size="sm" ariaLabel={`Bill to for ${label}`} placeholder="—" options={[{ value: '', label: '—' }, ...BILL_TO_TYPES.map((v) => ({ value: v, label: v }))]} value={line.billTo ?? ''} onChange={(v) => setField('billTo', v)} />
+          </div>
         </td>
         <td className="border-l border-ink/20 px-2 py-1.5">
-          <select aria-label={`Payment for ${label}`} value={line.paymentResponsibility ?? ''} onChange={(e) => setField('paymentResponsibility', e.target.value)} className={`w-28 ${metaSelectCls}`}>
-            <option value="">Per terms</option>
-            {PAYMENT_RESPONSIBILITIES.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          <div className="w-28">
+            <Select size="sm" ariaLabel={`Payment for ${label}`} placeholder="—" options={[{ value: '', label: '—' }, ...PAYMENT_RESPONSIBILITIES.map((v) => ({ value: v, label: v }))]} value={line.paymentResponsibility ?? ''} onChange={(v) => setField('paymentResponsibility', v)} />
+          </div>
         </td>
       </>
     )

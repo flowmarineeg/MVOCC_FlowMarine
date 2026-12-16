@@ -7,6 +7,13 @@ import TopBar from '@/components/layout/TopBar'
 import { ToastProvider } from '@/components/ui/Toast'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useAuth } from '@/context/AuthContext'
+import { DataCacheProvider, useDataCache } from '@/context/DataCacheContext'
+
+// Remounts the open page when the user asks for fresh data.
+function Content({ children }) {
+  const { version } = useDataCache()
+  return <main key={version} className="flex-1 overflow-y-auto">{children}</main>
+}
 
 export default function DashboardLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -27,13 +34,15 @@ export default function DashboardLayout({ children }) {
 
   return (
     <ToastProvider>
+    <DataCacheProvider>
       <div className="flex h-screen overflow-hidden bg-paper">
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         <div className="flex-1 flex flex-col min-w-0">
           <TopBar onMenuClick={() => setSidebarOpen(true)} />
-          <main className="flex-1 overflow-y-auto">{children}</main>
+          <Content>{children}</Content>
         </div>
       </div>
+    </DataCacheProvider>
     </ToastProvider>
   )
 }

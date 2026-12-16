@@ -144,8 +144,10 @@ export const createBooking = async (data, currentUser) => {
 
   PICK_REF_FIELDS.forEach((f) => { if (data[f] === '') delete data[f] })
   const jobNo = await getNextJobNo()
+  // Same whitelist as update: step stamps, HBL / approval data and `status` are never accepted from the client.
+  const accepted = Object.fromEntries([...EDITABLE_FIELDS, 'quotation'].filter((f) => data[f] !== undefined).map((f) => [f, data[f]]))
   const booking = new Booking({
-    ...data,
+    ...accepted,
     jobNo,
     jobOpenedBy: currentUser?._id || currentUser?.id,
   })

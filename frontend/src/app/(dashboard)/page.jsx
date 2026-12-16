@@ -25,7 +25,7 @@ const QUOTE_STATUSES = [
   ['negotiation', 'Negotiation', SERIES[2]],
   ['approved', 'Approved', SERIES[1]],
   ['rejected', 'Rejected', 'var(--color-brick)'],
-  ['expired', 'Expired', '#cbd5e1'],
+  ['expired', 'Expired', 'var(--color-chart-6)'],
 ]
 
 const greeting = () => {
@@ -98,9 +98,10 @@ export default function DashboardPage() {
       byType[code].a += row.available
       byType[code].b += row.total - row.available
     }
-    const types = Object.values(byType).sort((x, y) => y.a + y.b - (x.a + x.b)).slice(0, 6)
-    const free = types.reduce((t, x) => t + x.a, 0)
-    const held = types.reduce((t, x) => t + x.b, 0)
+    const allTypes = Object.values(byType).sort((x, y) => y.a + y.b - (x.a + x.b))
+    const types = allTypes.slice(0, 6) // the chart shows the six largest; the totals count every type
+    const free = allTypes.reduce((t, x) => t + x.a, 0)
+    const held = allTypes.reduce((t, x) => t + x.b, 0)
 
     return { live, activeJobs, months, thisMonth, lastMonth, stages, departures, open, expiringSoon, pipeline, recentQuotes, types, free, held }
   }, [bookings, quotations, stock, now])
@@ -111,7 +112,7 @@ export default function DashboardPage() {
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
+    <div className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm text-muted">{today}</p>
@@ -121,7 +122,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {permissions.includes('quotation:create') && (
-            <Link href="/export/quotations/new" className="inline-flex items-center gap-2 rounded-lg bg-rust px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-rust-dark">
+            <Link href="/export/quotations/new" className="inline-flex items-center gap-2 rounded-lg bg-rust px-4 py-2 text-sm font-medium text-card transition-colors hover:bg-rust-dark">
               <FaPlus className="text-xs" /> New quotation
             </Link>
           )}

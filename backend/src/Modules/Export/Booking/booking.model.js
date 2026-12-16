@@ -364,7 +364,7 @@ const bookingSchema = new mongoose.Schema(
     notes: { type: String, trim: true },
 
     // ══════════════════════════════════════════════════════════════════
-    // Sprint 007 — Booking & Job aligned with the Export PRD (docs/ref.md).
+    // Sprint 007 — Booking & Job aligned with the Export PRD (docs/archives/ref.md).
     // Steps 1-3 are booking-owned (booking:* permissions); Steps 4-5 are
     // B&L-owned and sit further down with the other bl:* fields.
     // ══════════════════════════════════════════════════════════════════

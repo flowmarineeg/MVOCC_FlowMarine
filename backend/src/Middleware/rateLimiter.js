@@ -7,6 +7,7 @@ const limiterResponse = (req, res) => {
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  skipSuccessfulRequests: true, // only failed sign-ins count towards the limit
   standardHeaders: true,
   legacyHeaders: false,
   handler: limiterResponse,

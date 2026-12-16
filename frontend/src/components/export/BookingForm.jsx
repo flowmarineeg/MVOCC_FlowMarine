@@ -616,6 +616,10 @@ export default function BookingForm({
     if (form.bookingConfirmationFile) fd.append('bookingConfirmationFile', form.bookingConfirmationFile)
     if (quotationId) fd.append('quotation', quotationId)
     // a completed step is locked on the server — never re-send its fields
+    // datetime-local values carry no time zone: send the instant, or the server reads them in its own zone
+    ;['siCutoff', 'vgmCutoff', 'cyGateInCutoff', 'cyOpeningCutoff', 'customsCutoff', 'dgCutoff', 'bookingRequestSentAt'].forEach((k) => {
+      if (fd.get(k)) fd.set(k, new Date(fd.get(k)).toISOString())
+    })
     dropLockedFields(fd, lockedSteps, BOOKING_STEP_FIELDS)
 
     onSubmit(fd)

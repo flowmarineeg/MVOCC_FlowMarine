@@ -6,7 +6,6 @@ import {
   FaShip,
   FaChartPie,
   FaClipboardList,
-  FaTable,
   FaBoxes,
   FaDatabase,
   FaWarehouse,
@@ -15,6 +14,7 @@ import {
   FaUserShield,
   FaHistory,
   FaFileInvoiceDollar,
+  FaCog,
 } from 'react-icons/fa'
 import { useAuth } from '@/context/AuthContext'
 
@@ -30,7 +30,6 @@ export const NAV = [
       // Steps 4/5 — see docs/BOOKING_JOB_MERGE_DATA_REPORT.md), so this entry
       // stays visible for a bl:read-only role too, even without booking:read.
       { label: 'Booking & Job', href: '/export/bookings', icon: FaClipboardList, permissions: ['booking:read', 'bl:read'] },
-      { label: 'Preview', href: '/export/preview', icon: FaTable, permission: 'booking:export' },
     ],
   },
   { type: 'link', label: 'Import', href: '#', icon: FaShip, disabled: true },
@@ -46,6 +45,7 @@ export const NAV = [
     ],
   },
   { type: 'link', label: 'Audit Log', href: '/audit-logs', icon: FaHistory, permission: 'auditLog:read' },
+  { type: 'link', label: 'Settings', href: '/settings', icon: FaCog },
 ]
 
 function NavLink({ href, label, icon: Icon, disabled, active }) {
@@ -100,9 +100,9 @@ export default function Sidebar({ open = false, onClose }) {
     .sort((a, b) => b.length - a.length)[0]
 
   const content = (
-    <div className="flex h-full w-64 shrink-0 flex-col border-r border-line bg-card">
+    <div data-sidebar className="flex h-full w-52 shrink-0 flex-col border-r border-line bg-card">
       <div className="flex h-16 items-center gap-3 px-5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rust text-sm font-semibold text-white">N</div>
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rust text-sm font-semibold text-card">N</div>
         <div className="leading-tight">
           <p className="text-sm font-semibold text-ink">NVOCC</p>
           <p className="text-xs text-muted">Ops Console</p>
@@ -149,7 +149,8 @@ export default function Sidebar({ open = false, onClose }) {
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
-          <div className="relative h-full shadow-xl">{content}</div>
+          {/* picking a page closes the drawer */}
+          <div className="relative h-full w-fit shadow-xl" onClick={(e) => e.target.closest('a') && onClose()}>{content}</div>
         </div>
       )}
     </>

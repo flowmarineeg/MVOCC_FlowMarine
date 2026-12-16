@@ -1,15 +1,25 @@
 import axios from 'axios'
+import { cachedAdapter } from './cache.js'
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api',
   withCredentials: true,
+  adapter: cachedAdapter,
 })
 
 const PUBLIC_PATH_PREFIXES = ['/login', '/forgot-password', '/reset-password', '/invite']
 
 api.interceptors.response.use(
   (res) => res,
-  (err) => {
+  async (err) => {
+    // A failed download arrives as a Blob; read it back so the server's reason can be shown.
+    if (err.response?.data instanceof Blob) {
+      try {
+        err.response.data = JSON.parse(await err.response.data.text())
+      } catch {
+        // not JSON: keep the generic message
+      }
+    }
     if (
       typeof window !== 'undefined' &&
       err.response?.status === 401 &&

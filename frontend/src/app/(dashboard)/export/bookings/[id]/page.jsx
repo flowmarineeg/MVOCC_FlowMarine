@@ -212,18 +212,20 @@ export default function BookingDetailPage() {
   }
 
   // ── Sprint 007 — step engine actions ──────────────────────────────────
-  const refreshAll = async () => {
+  // Re-seed only the side the action touched ('booking' | 'bl'), so unsaved edits in the other form survive.
+  const refresh = async (side) => {
     await reload()
-    setBookingGen((g) => g + 1)
-    setBlGen((g) => g + 1)
+    if (side === 'booking') setBookingGen((g) => g + 1)
+    else setBlGen((g) => g + 1)
   }
+  const sideOf = (n) => (n <= 3 ? 'booking' : 'bl')
 
   const handleCompleteStep = async (n) => {
     setStepBusy(true)
     try {
       await bookingApi.completeStep(id, n)
       toast(`Step ${n} completed`, 'success')
-      await refreshAll()
+      await refresh(sideOf(n))
     } catch (err) {
       toast(err.message, 'error')
     } finally {
@@ -236,7 +238,7 @@ export default function BookingDetailPage() {
     try {
       await bookingApi.reopenStep(id, n, reason)
       toast(`Step ${n} reopened for amendment`, 'success')
-      await refreshAll()
+      await refresh(sideOf(n))
     } catch (err) {
       toast(err.message, 'error')
     } finally {
@@ -250,7 +252,7 @@ export default function BookingDetailPage() {
     try {
       await bookingApi.rollBooking(id, reason)
       toast('Booking rolled — Step 2 is open for the new vessel / voyage', 'success')
-      await refreshAll()
+      await refresh('booking')
     } catch (err) {
       toast(err.message, 'error')
     } finally {
@@ -270,7 +272,7 @@ export default function BookingDetailPage() {
       else if (name === 'dg-manifest') await blApi.downloadDgManifest(id)
       else if (name === 'download-hbl') await blApi.downloadHbl(id)
       else if (name === 'download-draft') await blApi.downloadDraftHbl(id)
-      if (!name.startsWith('download') && name !== 'loading-list' && name !== 'dg-manifest') await refreshAll()
+      if (!name.startsWith('download') && name !== 'loading-list' && name !== 'dg-manifest') await refresh('bl')
       else await reload()
     } catch (err) {
       toast(err.response?.data?.issues?.length ? `${err.message}` : err.message, 'error')
@@ -285,7 +287,7 @@ export default function BookingDetailPage() {
     try {
       await blApi.reissueHbl(id, reason)
       toast('HBL re-opened — amend Step 5 and issue it again', 'success')
-      await refreshAll()
+      await refresh('bl')
     } catch (err) {
       toast(err.message, 'error')
     } finally {

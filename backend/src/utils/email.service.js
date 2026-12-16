@@ -1,35 +1,51 @@
 import nodemailer from 'nodemailer'
+import EmailSettings from '../Modules/Settings/emailSettings.model.js'
+import { decryptSecret } from './secret.util.js'
 
-let transporter = null
 let loggedFallbackWarning = false
 
-const getTransporter = () => {
-  if (!process.env.SMTP_HOST) return null
-  if (!transporter) {
-    transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: Number(process.env.SMTP_PORT) === 465,
-      auth: process.env.SMTP_USER
-        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-        : undefined,
-    })
+// The account saved on the Settings page wins; SMTP_* in .env is the fallback.
+const getConfig = async () => {
+  const saved = await EmailSettings.findOne({ key: 'email' }).select('+passwordEncrypted').lean()
+  if (saved) {
+    const address = saved.fromEmail || saved.username
+    return {
+      host: saved.host,
+      port: saved.port,
+      auth: { user: saved.username, pass: decryptSecret(saved.passwordEncrypted) },
+      from: saved.fromName ? { name: saved.fromName, address } : address,
+    }
   }
-  return transporter
+  if (!process.env.SMTP_HOST) return null
+  return {
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT) || 587,
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+    from: process.env.SMTP_FROM,
+  }
 }
 
+// Returns false when no server is configured and the message was only logged.
 const send = async ({ to, subject, html }) => {
-  const t = getTransporter()
-  if (!t) {
+  const config = await getConfig()
+  if (!config) {
     if (!loggedFallbackWarning) {
       console.warn('📧 SMTP not configured — emails will be logged to console instead of sent')
       loggedFallbackWarning = true
     }
     console.log(`\n📧 [DEV EMAIL] To: ${to}\nSubject: ${subject}\n${html}\n`)
-    return
+    return false
   }
-  await t.sendMail({ from: process.env.SMTP_FROM, to, subject, html })
+  const { from, host, port, auth } = config
+  const transporter = nodemailer.createTransport({
+    host, port, auth, secure: port === 465, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000,
+  })
+  await transporter.sendMail({ from, to, subject, html })
+  return true
 }
+
+export const sendTestEmail = async ({ to }) =>
+  send({ to, subject: 'NVOCC test email', html: '<p>Your email settings work. This message was sent from the NVOCC Ops Console.</p>' })
 
 export const sendPasswordResetEmail = async ({ to, name, resetLink }) => {
   await send({

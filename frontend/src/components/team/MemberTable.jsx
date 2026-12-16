@@ -44,9 +44,11 @@ export default function MemberTable({
             >
               <td className="px-4 py-3 text-ink">{m.name || <span className="text-muted">—</span>}</td>
               <td className="px-4 py-3 font-mono text-xs text-muted">{m.email}</td>
-              <td className="px-4 py-3 w-44">
+              <td className="w-52 min-w-44 max-w-52 px-4 py-3">
                 {canManage ? (
                   <Select
+                    size="sm"
+                    ariaLabel={`Role of ${m.name || m.email}`}
                     options={roleOptions}
                     value={m.role?._id}
                     onChange={(roleId) => onChangeRole(m._id, roleId)}

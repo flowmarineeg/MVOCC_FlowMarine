@@ -282,7 +282,9 @@ const finalizeQuotation = async (quotation) => {
 export const createQuotation = async (data, currentUser) => {
   // quotationNo is never accepted from the client.
   const quotationNo = await getNextQuotationNo()
-  const payload = { ...data, quotationNo, baseNo: quotationNo, revision: 0 }
+  // Same whitelist as update: status, approval, revision links and MSDS files are server-owned.
+  const accepted = Object.fromEntries(EDITABLE_FIELDS.filter((f) => data[f] !== undefined).map((f) => [f, data[f]]))
+  const payload = { ...accepted, quotationNo, baseNo: quotationNo, revision: 0 }
   NULLABLE_REF_FIELDS.forEach((f) => { if (!payload[f]) payload[f] = null })
   if (!payload.salesRep) payload.salesRep = currentUser?.name || currentUser?.email
   payload.updatedBy = currentUser?._id || currentUser?.id
@@ -432,8 +434,12 @@ export const reviseQuotation = async (id, currentUser) => {
     throw badRequest(`A quotation with status ${source.status} cannot be revised${source.status === 'draft' ? ' — just edit it' : ''}`)
   }
 
+  await assertCustomerNotOnHold(source.customer)
+
   const baseNo = source.baseNo || source.quotationNo
-  const revision = (source.revision || 0) + 1
+  // Deleting a middle revision makes an older one revisable again, so number after the highest that still exists.
+  const siblings = await Quotation.find({ baseNo }).select('revision').lean()
+  const revision = Math.max(source.revision || 0, ...siblings.map((q) => q.revision || 0)) + 1
   const revised = new Quotation({
     ...cloneEditableData(source),
     quotationNo: `${baseNo}-R${revision}`,

@@ -48,7 +48,7 @@ export default function Badge({ value, className = '' }) {
   const color = TONES[v.tone]
   return (
     <span
-      style={{ color, backgroundColor: `color-mix(in srgb, ${color} 11%, white)`, borderColor: `color-mix(in srgb, ${color} 22%, white)` }}
+      style={{ color, backgroundColor: `color-mix(in srgb, ${color} 11%, var(--color-card))`, borderColor: `color-mix(in srgb, ${color} 22%, var(--color-card))` }}
       className={`inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${className}`}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />

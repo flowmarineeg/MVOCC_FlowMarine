@@ -95,7 +95,6 @@ export default function NewQuotationPage() {
           teamMembers={teamMembers}
           submitting={submitting}
           onSubmit={handleSubmit}
-          onCustomerCreated={(c) => setCustomers((prev) => [...prev, c])}
         />
       )}
     </div>

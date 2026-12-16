@@ -1,4 +1,4 @@
-// Sprint 007 — the step engine of the Booking & Job page (docs/ref.md G1 / G4 / G5 / G6).
+// Sprint 007 — the step engine of the Booking & Job page (docs/archives/ref.md G1 / G4 / G5 / G6).
 //
 //  * which step each stored field belongs to (the lock map),
 //  * the per-step "what is still missing" lists (used by Complete step / Issue HBL),

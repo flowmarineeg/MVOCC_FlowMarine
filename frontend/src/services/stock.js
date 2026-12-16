@@ -16,7 +16,8 @@ export const getStockMapByType = () =>
   })
 
 export const getContainers = ({ containerType, nvocc, depot, booking } = {}) =>
-  api.get('/master/containers', { params: { containerType, nvocc, depot, booking } }).then((r) => r.data.data)
+  // a job's own units are edited in place (Step 3 grid): `cache` treats them as a record (short lifetime)
+  api.get('/master/containers', { params: { containerType, nvocc, depot, booking }, cache: !booking }).then((r) => r.data.data)
 
 export const deleteContainer = (id) => api.delete(`/master/containers/${id}`).then((r) => r.data)
 

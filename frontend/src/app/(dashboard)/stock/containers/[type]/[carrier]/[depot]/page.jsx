@@ -1,26 +1,35 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { FaTimes, FaTrash } from 'react-icons/fa'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import { FaArrowLeft, FaTrash } from 'react-icons/fa'
 import * as stockApi from '@/services/stock'
+import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/components/ui/Toast'
 import { PageLoader } from '@/components/ui/Spinner'
 import Badge from '@/components/ui/Badge'
 import Modal from '@/components/ui/Modal'
 
-export default function ContainerDetailModal({ group, onClose, canUpdate, onChanged }) {
+// The containers of one type, held for one carrier at one depot.
+export default function ContainersPage() {
+  const { type, carrier, depot } = useParams()
+  const { permissions } = useAuth()
   const toast = useToast()
+  const canUpdate = permissions.includes('masterData:update')
+  const [group, setGroup] = useState(null)
   const [containers, setContainers] = useState([])
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
   const load = () => {
-    if (!group) return
-    stockApi
-      .getContainers({ containerType: group.containerType._id, nvocc: group.nvocc._id, depot: group.depot._id })
-      .then(setContainers)
+    const filter = { containerType: type, nvocc: carrier, depot }
+    Promise.all([stockApi.getStockOverview(filter), stockApi.getContainers(filter)])
+      .then(([rows, list]) => {
+        setGroup(rows[0] || null)
+        setContainers(list)
+      })
       .catch((err) => toast(err.message, 'error'))
       .finally(() => setLoading(false))
   }
@@ -28,7 +37,7 @@ export default function ContainerDetailModal({ group, onClose, canUpdate, onChan
   useEffect(() => {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group])
+  }, [type, carrier, depot])
 
   const handleDelete = async () => {
     setDeleting(true)
@@ -37,7 +46,6 @@ export default function ContainerDetailModal({ group, onClose, canUpdate, onChan
       toast('Container deleted', 'success')
       setDeleteTarget(null)
       load()
-      onChanged?.()
     } catch (err) {
       toast(err.message, 'error')
     } finally {
@@ -46,36 +54,18 @@ export default function ContainerDetailModal({ group, onClose, canUpdate, onChan
   }
 
   return (
-    <AnimatePresence>
-      {group && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-ink/40"
-            onClick={onClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.15 }}
-            className="relative z-10 w-full max-w-2xl border border-ink/30 bg-card p-6 shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
-              <div>
-                <h3 className="font-display text-lg font-bold uppercase tracking-wide text-ink">
-                  {group.containerType.code} — {group.nvocc.name} — {group.depot.name}
-                </h3>
-                <p className="mt-1 text-sm text-muted">{group.containerType.label}</p>
-              </div>
-              <button onClick={onClose} className="text-muted transition-colors hover:text-ink">
-                <FaTimes />
-              </button>
-            </div>
+    <div className="space-y-5 p-4 sm:p-6">
+      <div className="border-b border-line pb-5">
+        <Link href="/stock" className="mb-2 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink">
+          <FaArrowLeft className="text-xs" /> Back to stock
+        </Link>
+        <p className="text-xs font-medium text-muted">Reference Data</p>
+        <h1 className="mt-0.5 text-2xl font-semibold tracking-tight text-ink">{group ? `${group.containerType.code} — ${group.nvocc.name} — ${group.depot.name}` : 'Containers'}</h1>
+        {group && <p className="mt-1 text-sm text-muted">{group.containerType.label} · {group.available} of {group.total} available</p>}
+      </div>
 
-            <div className="mt-4 max-h-96 overflow-y-auto">
+      <div className="card-surface border border-line bg-card">
+            <div className="overflow-x-auto">
               {loading ? (
                 <PageLoader />
               ) : containers.length === 0 ? (
@@ -120,20 +110,18 @@ export default function ContainerDetailModal({ group, onClose, canUpdate, onChan
                 </table>
               )}
             </div>
-          </motion.div>
+      </div>
 
-          <Modal
-            isOpen={!!deleteTarget}
-            onClose={() => setDeleteTarget(null)}
-            onConfirm={handleDelete}
-            title="Delete this container?"
-            message={`This will permanently delete container "${deleteTarget?.containerNumber || ''}" from stock. This cannot be undone.`}
-            confirmLabel="Delete container"
-            danger
-            loading={deleting}
-          />
-        </div>
-      )}
-    </AnimatePresence>
+      <Modal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDelete}
+        title="Delete this container?"
+        message={`This will permanently delete container "${deleteTarget?.containerNumber || ''}" from stock. This cannot be undone.`}
+        confirmLabel="Delete container"
+        danger
+        loading={deleting}
+      />
+    </div>
   )
 }

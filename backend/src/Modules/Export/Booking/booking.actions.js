@@ -20,6 +20,8 @@ const loadBooking = async (id) => {
   return booking
 }
 
+const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
 const parseStep = (n) => {
   const step = Number(n)
   if (!Number.isInteger(step) || step < 1 || step > STEP_COUNT) throw fail(400, 'Step must be a number from 1 to 5')
@@ -127,8 +129,12 @@ const nextHblNumber = async (booking) => {
   const nvocc = booking.nvocc ? await Nvocc.findById(booking.nvocc).select('hblPrefix').lean() : null
   const prefix = (nvocc?.hblPrefix || 'HBL').toUpperCase()
   const yy = String(new Date().getFullYear()).slice(2)
-  const counter = await JobCounter.findOneAndUpdate({ _id: `hbl-${prefix}-${yy}` }, { $inc: { seq: 1 } }, { upsert: true, new: true })
-  return `${prefix}${yy}${String(counter.seq).padStart(5, '0')}`
+  // A number typed by hand on another job may sit ahead in the series — skip over it.
+  for (;;) {
+    const counter = await JobCounter.findOneAndUpdate({ _id: `hbl-${prefix}-${yy}` }, { $inc: { seq: 1 } }, { upsert: true, new: true })
+    const number = `${prefix}${yy}${String(counter.seq).padStart(5, '0')}`
+    if (!(await Booking.exists({ hblNumber: number }))) return number
+  }
 }
 
 export const issueHbl = async (id, user) => {
@@ -195,13 +201,13 @@ export const sendPreAlert = async (id, user) => {
 
   const units = await Container.find({ booking: booking._id }).populate('containerType', 'code').sort({ createdAt: 1 }).lean()
   const html = `
-    <p>Pre-alert — HBL <strong>${booking.hblNumber}</strong> (MBL ${booking.mblNumber})</p>
-    <p>Vessel ${booking.vesselName || '-'} / voyage ${booking.voyageNo || '-'} — ${booking.pol?.name || ''} → ${booking.pod?.name || ''}<br/>
+    <p>Pre-alert — HBL <strong>${escapeHtml(booking.hblNumber)}</strong> (MBL ${escapeHtml(booking.mblNumber)})</p>
+    <p>Vessel ${escapeHtml(booking.vesselName || '-')} / voyage ${escapeHtml(booking.voyageNo || '-')} — ${escapeHtml(booking.pol?.name)} → ${escapeHtml(booking.pod?.name)}<br/>
     ETD ${booking.etd ? new Date(booking.etd).toISOString().slice(0, 10) : '-'} · ETA ${booking.eta ? new Date(booking.eta).toISOString().slice(0, 10) : '-'}<br/>
     Freight: ${booking.freightTermsOnBL || '-'}</p>
     <p>Containers:</p>
-    <ul>${units.map((u) => `<li>${u.containerNumber} (${u.containerType?.code || ''}) — seal ${u.sealNumber || '-'}</li>`).join('')}</ul>
-    ${booking.isDangerous ? `<p><strong>Dangerous goods:</strong> UN ${String(booking.unNumber || '').replace(/^UN/i, '')}, class ${booking.dangerousClass || ''} — see the DG manifest.</p>` : ''}
+    <ul>${units.map((u) => `<li>${escapeHtml(u.containerNumber)} (${escapeHtml(u.containerType?.code)}) — seal ${escapeHtml(u.sealNumber || '-')}</li>`).join('')}</ul>
+    ${booking.isDangerous ? `<p><strong>Dangerous goods:</strong> UN ${escapeHtml(String(booking.unNumber || '').replace(/^UN/i, ''))}, class ${escapeHtml(booking.dangerousClass)} — see the DG manifest.</p>` : ''}
   `
   for (const to of recipients) await sendPreAlertEmail({ to, subject: `Pre-alert ${booking.hblNumber} — ${booking.vesselName || ''}`, html })
 

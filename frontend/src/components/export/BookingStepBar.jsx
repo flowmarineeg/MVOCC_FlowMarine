@@ -52,11 +52,11 @@ export default function BookingStepBar({ active, onChange, completed = {}, recon
                   <span
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
                       state === 'active'
-                        ? 'bg-rust text-white shadow-sm'
+                        ? 'bg-rust text-card shadow-sm'
                         : state === 'reconfirm'
-                          ? 'bg-signal text-white'
+                          ? 'bg-signal text-card'
                           : state === 'done'
-                            ? 'bg-stamp text-white'
+                            ? 'bg-stamp text-card'
                             : 'bg-ink/[0.07] text-muted group-hover:bg-ink/10'
                     }`}
                   >

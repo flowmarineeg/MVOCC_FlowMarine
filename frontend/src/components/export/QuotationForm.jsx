@@ -6,7 +6,8 @@ import Select from '@/components/ui/Select'
 import ContainerSelector from './ContainerSelector'
 import ProfitabilitySummary from './ProfitabilitySummary'
 import RateTable, { DEFAULT_LINE_CURRENCY } from './RateTable'
-import MasterDataFormModal from '@/components/masterdata/MasterDataFormModal'
+import { usePathname, useRouter } from 'next/navigation'
+import { stashDraft, readDraft, dropDraft, applyDraft } from '@/utils/quotationDraft'
 import * as masterDataApi from '@/services/masterData'
 import * as quotationApi from '@/services/quotation'
 import * as stockApi from '@/services/stock'
@@ -235,22 +236,24 @@ export default function QuotationForm({
   canOverrideLock = false,
   onSubmit,
   onSavePart,
-  onCustomerCreated,
 }) {
   const isEdit = !!quotation
   const isNormallyLocked = isEdit && LOCKED_STATUSES.includes(quotation.status)
   const isLocked = isNormallyLocked && !canOverrideLock
   const isOverriding = isNormallyLocked && canOverrideLock
-  const [form, setForm] = useState(() => buildInitialForm(quotation, currentUser))
+  const router = useRouter()
+  const pathname = usePathname()
+  // what was typed before leaving for the New client page
+  const [draft] = useState(() => readDraft(pathname))
+  const [form, setForm] = useState(() => (draft ? applyDraft(draft) : buildInitialForm(quotation, currentUser)))
+  useEffect(() => { dropDraft(pathname) }, [pathname])
   const [errors, setErrors] = useState({})
-  const [newClientOpen, setNewClientOpen] = useState(false)
-  const [creatingCustomer, setCreatingCustomer] = useState(false)
   const [rateNote, setRateNote] = useState('')
   const toast = useToast()
   // MSDS: files already saved on the quotation + files picked but not uploaded
   // yet (the page uploads them right after the quotation itself is saved).
   const [savedMsds, setSavedMsds] = useState(quotation?.msdsFiles || [])
-  const [pendingMsds, setPendingMsds] = useState([])
+  const [pendingMsds, setPendingMsds] = useState(() => draft?.pendingMsds || [])
   const [msdsBusy, setMsdsBusy] = useState(false)
   const msdsCount = savedMsds.length + pendingMsds.length
 
@@ -396,23 +399,9 @@ export default function QuotationForm({
     }))
   }
 
-  const handleCreateCustomer = async (values) => {
-    setCreatingCustomer(true)
-    try {
-      const created = await masterDataApi.createCustomer(values)
-      setForm((f) => ({
-        ...f,
-        customer: created._id,
-        clientName: created.name,
-        contactPerson: '',
-        contactPhone: created.phone || '',
-        contactEmail: created.email || '',
-      }))
-      setNewClientOpen(false)
-      onCustomerCreated?.(created)
-    } finally {
-      setCreatingCustomer(false)
-    }
+  const openNewClient = () => {
+    stashDraft(pathname, { form, pendingMsds })
+    router.push(`/export/clients/new?back=${encodeURIComponent(pathname)}`)
   }
 
   const handleNvoccChange = async (nvoccId) => {
@@ -715,7 +704,7 @@ export default function QuotationForm({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setNewClientOpen(true)}
+                  onClick={openNewClient}
                   className="w-full border border-dashed border-ink/35 bg-paper/60 px-3.5 py-2.5 text-sm text-muted transition-colors hover:border-ink/55 hover:text-ink"
                 >
                   + Create new client
@@ -1160,15 +1149,6 @@ export default function QuotationForm({
       )}
 
     </form>
-    <MasterDataFormModal
-      isOpen={newClientOpen}
-      onClose={() => setNewClientOpen(false)}
-      onSave={handleCreateCustomer}
-      item={null}
-      fields={masterDataApi.CUSTOMER_FORM_FIELDS}
-      title="New Client"
-      saving={creatingCustomer}
-    />
     </>
   )
 }

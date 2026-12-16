@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
-  Ops Console design system — light only.
+  Ops Console design system — light, plus a black / white dark theme (see [data-theme='dark']).
   A calm, shadcn-style dashboard: soft grey canvas, white cards on hairline borders, one quiet blue
   for actions and a muted green / amber / red for status. Token NAMES are kept from the earlier
   theme (ink, paper, card, rust, stamp, signal, brick ...) so every existing component inherits the
@@ -22,6 +22,10 @@
   --color-stamp: #1b8a5a;      /* confirmed / success — soft green */
   --color-brick: #c8453d;      /* cancelled / danger — soft red */
   --color-muted: #64748b;      /* secondary text */
+  --color-subtle: #f8fafc;     /* table head and row hover */
+  --color-disabled: #f1f4f8;   /* disabled fields */
+  --color-field-line: #cfd6e0;
+  --color-field-line-hover: #b4bfce;
 
   /* chart series: calm, distinguishable, never neon */
   --color-chart-1: #3b63d6;
@@ -29,6 +33,7 @@
   --color-chart-3: #e0a94a;
   --color-chart-4: #8b7fd8;
   --color-chart-5: #94a3b8;
+  --color-chart-6: #cbd5e1;
 
   --font-sans: var(--font-geist);
   --font-mono: var(--font-geist);          /* labels that used to be monospace are now plain sans */
@@ -41,6 +46,45 @@
   --radius: 0.5rem;
 }
 
+/*
+  Dark theme: black shades and white. Only the token values change, so every bg-* / text-* / border-*
+  utility follows. Primary actions turn white with black text; status colours are kept for meaning.
+*/
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-ink: #f5f5f5;
+  --color-ink-2: #d4d4d4;
+  --color-ink-line: rgba(255, 255, 255, 0.1);
+
+  --color-paper: #0a0a0a;
+  --color-card: #141414;
+  --color-line: #2a2a2a;
+
+  --color-rust: #f5f5f5;
+  --color-rust-dark: #d4d4d4;
+  --color-signal: #e5ad4e;
+  --color-stamp: #48c78e;
+  --color-brick: #f07a72;
+  --color-muted: #a3a3a3;
+  --color-subtle: #1c1c1c;
+  --color-disabled: #1f1f1f;
+  --color-field-line: #3a3a3a;
+  --color-field-line-hover: #525252;
+
+  --color-chart-1: #f5f5f5;
+  --color-chart-2: #a3a3a3;
+  --color-chart-3: #737373;
+  --color-chart-4: #d4d4d4;
+  --color-chart-5: #525252;
+  --color-chart-6: #d4d4d4;
+}
+
+/* modal and drawer backdrops stay dark (bg-ink is white here) */
+[data-theme="dark"] [class*="bg-ink/40"] {
+  background-color: rgba(0, 0, 0, 0.7);
+}
+
 body {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -51,7 +95,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-rust) 22%, white);
+  background: color-mix(in srgb, var(--color-rust) 22%, var(--color-card));
   color: var(--color-ink);
 }
 
@@ -61,7 +105,7 @@ body {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--color-rust) 70%, white);
+    outline: 2px solid color-mix(in srgb, var(--color-rust) 70%, var(--color-card));
     outline-offset: 2px;
   }
   input[type="checkbox"] {
@@ -97,6 +141,32 @@ td,
 .rounded-full {
   border-radius: 9999px;
 }
+/* section tabs: flat, marked only by a bottom border (hover and selected) */
+.tab {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--color-muted);
+  transition: color 0.15s, border-color 0.15s;
+}
+.tab:hover {
+  color: var(--color-ink);
+  border-bottom-color: var(--color-field-line-hover);
+}
+.tab[aria-selected="true"],
+.tab:focus-visible {
+  color: var(--color-ink);
+  border-bottom-color: var(--color-rust);
+}
+/* app shell: square corners where the sidebar and top bar meet */
+[data-topbar][class*="bg-card"] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+[data-sidebar][class*="bg-card"] {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
 
 /* cards: white surface, hairline border, barely-there shadow */
 [class*="bg-card"][class*="border"] {
@@ -112,7 +182,7 @@ td,
 input:not([type="checkbox"]):not([type="radio"]),
 select,
 textarea {
-  border-color: #cfd6e0;
+  border-color: var(--color-field-line);
 }
 input:not([type="checkbox"]):not([type="radio"]):not(:disabled),
 textarea:not(:disabled) {
@@ -121,7 +191,7 @@ textarea:not(:disabled) {
 input:not([type="checkbox"]):not([type="radio"]):hover,
 select:hover,
 textarea:hover {
-  border-color: #b4bfce;
+  border-color: var(--color-field-line-hover);
 }
 input:focus,
 select:focus,
@@ -132,7 +202,7 @@ button:focus-visible {
 input:disabled,
 textarea:disabled,
 select:disabled {
-  background: #f1f4f8;
+  background: var(--color-disabled);
   color: var(--color-muted);
 }
 
@@ -173,10 +243,10 @@ label[class*="font-mono"] {
   border-bottom-color: var(--color-line);
 }
 thead {
-  background: #f8fafc;
+  background: var(--color-subtle);
 }
 tbody tr:hover {
-  background: #f8fafc;
+  background: var(--color-subtle);
 }
 
 /* ── dashboard helpers ─────────────────────────────────────────────── */
@@ -237,4 +307,9 @@ tbody tr:hover {
   .fade-up {
     animation: none;
   }
+}
+
+/* A fieldset will not shrink below its content by default, which pushed job pages wider than a phone. */
+fieldset {
+  min-width: 0;
 }

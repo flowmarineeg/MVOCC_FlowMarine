@@ -2,20 +2,22 @@
 
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
-import { FaBars, FaSignOutAlt } from 'react-icons/fa'
+import { FaBars, FaSignOutAlt, FaSyncAlt } from 'react-icons/fa'
 import { useAuth } from '@/context/AuthContext'
+import { useDataCache } from '@/context/DataCacheContext'
 import Modal from '@/components/ui/Modal'
+import ThemeToggle from '@/components/ui/ThemeToggle'
 
 // Page title shown in the bar, taken from the route.
 const TITLES = [
   ['/export/quotations', 'Quotations'],
   ['/export/bookings', 'Booking & Job'],
-  ['/export/preview', 'Preview'],
   ['/stock', 'Stock'],
   ['/master-data', 'Master data'],
   ['/team/roles', 'Roles'],
   ['/team', 'Members'],
   ['/audit-logs', 'Audit log'],
+  ['/settings', 'Settings'],
 ]
 const titleFor = (path) => (path === '/' ? 'Dashboard' : TITLES.find(([p]) => path?.startsWith(p))?.[1] || 'Export')
 
@@ -24,10 +26,18 @@ const initials = (name = '') =>
 
 export default function TopBar({ onMenuClick }) {
   const { user, logout } = useAuth()
+  const { refresh } = useDataCache()
   const router = useRouter()
   const pathname = usePathname()
   const [logoutOpen, setLogoutOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+
+  // Refresh reloads the open page, which would silently drop what was typed on an editing screen.
+  const handleRefresh = () => {
+    const editing = /\/(new|settings|[a-f0-9]{24})(\/|$)/i.test(pathname)
+    if (editing && !window.confirm('Reload this page? Unsaved changes will be lost.')) return
+    refresh()
+  }
 
   const handleLogout = async () => {
     setLoggingOut(true)
@@ -41,7 +51,7 @@ export default function TopBar({ onMenuClick }) {
   }
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b border-line bg-card px-4 sm:px-6">
+    <header data-topbar className="flex h-16 shrink-0 items-center justify-between border-b border-line bg-card px-4 sm:px-6">
       <div className="flex items-center gap-3">
         <button
           onClick={onMenuClick}
@@ -62,6 +72,16 @@ export default function TopBar({ onMenuClick }) {
             <span className="block text-xs text-muted">{user?.role?.name}</span>
           </span>
         </div>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          title="Refresh data"
+          aria-label="Refresh data"
+          className="flex h-9 w-9 items-center justify-center text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+        >
+          <FaSyncAlt />
+        </button>
+        <ThemeToggle />
         <button
           onClick={() => setLogoutOpen(true)}
           title="Sign out"

@@ -1,14 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { FaPlus } from 'react-icons/fa'
+import { FaPlus, FaTimes } from 'react-icons/fa'
 import * as masterDataApi from '@/services/masterData'
 import { useAuth } from '@/context/AuthContext'
 import { useToast } from '@/components/ui/Toast'
 import { PageLoader } from '@/components/ui/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
 import MasterDataTable from '@/components/masterdata/MasterDataTable'
-import MasterDataFormModal from '@/components/masterdata/MasterDataFormModal'
+import MasterDataForm from '@/components/masterdata/MasterDataForm'
 import Modal from '@/components/ui/Modal'
 import { COUNTRY_NAMES } from '@/constants/countries'
 
@@ -205,7 +205,7 @@ export default function MasterDataPage() {
   const [data, setData] = useState(EMPTY_DATA)
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState(null)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
   const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -231,14 +231,29 @@ export default function MasterDataPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const openCreate = () => {
+  const closeForm = () => {
+    setFormOpen(false)
     setEditingItem(null)
-    setModalOpen(true)
+    // a certificate may have been removed from inside the form
+    if (tab === 'customers') reloadTab(tab)
+  }
+
+  // "New …" shows the add form above the table; pressing it again hides it
+  const toggleCreate = () => {
+    if (formOpen && !editingItem) return closeForm()
+    setEditingItem(null)
+    setFormOpen(true)
+  }
+
+  const switchTab = (key) => {
+    setTab(key)
+    setFormOpen(false)
+    setEditingItem(null)
   }
 
   const openEdit = (item) => {
     setEditingItem(item)
-    setModalOpen(true)
+    setFormOpen(true)
   }
 
   const handleSave = async (values) => {
@@ -252,7 +267,7 @@ export default function MasterDataPage() {
         await entity.create(values)
         toast(`${entity.singular} created`, 'success')
       }
-      setModalOpen(false)
+      setFormOpen(false)
       reloadTab(tab)
     } finally {
       setSaving(false)
@@ -300,27 +315,40 @@ export default function MasterDataPage() {
         </div>
         {canCreate && activeEntity && (
           <button
-            onClick={openCreate}
+            onClick={toggleCreate}
+            aria-expanded={formOpen && !editingItem}
             className="flex items-center gap-2 self-start bg-rust px-4 py-2.5 text-sm font-semibold text-card transition-colors hover:bg-rust-dark"
           >
-            <FaPlus /> New {activeEntity.singular}
+            {formOpen && !editingItem ? <><FaTimes /> Hide form</> : <><FaPlus /> New {activeEntity.singular}</>}
           </button>
         )}
       </div>
 
-      <div className="flex flex-wrap gap-1 border-b border-line">
+      <div className="flex flex-wrap gap-1 border-b border-line" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`px-4 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
-              tab === t.key ? 'border-b-2 border-rust text-ink' : 'text-muted hover:text-ink'
-            }`}
+            onClick={() => switchTab(t.key)}
+            role="tab"
+            aria-selected={tab === t.key}
+            className="tab px-4 py-2.5 text-xs font-semibold"
           >
             {t.label}
           </button>
         ))}
       </div>
+
+      {formOpen && !loading && (
+        <MasterDataForm
+          key={`${tab}-${editingItem?._id || 'new'}`}
+          onClose={closeForm}
+          onSave={handleSave}
+          item={editingItem}
+          fields={activeFields}
+          title={editingItem ? `Edit ${activeEntity.singular}` : `New ${activeEntity.singular}`}
+          saving={saving}
+        />
+      )}
 
       {loading ? (
         <PageLoader />
@@ -341,22 +369,6 @@ export default function MasterDataPage() {
         />
       )}
 
-      {activeEntity && (
-        <MasterDataFormModal
-          key={`${tab}-${editingItem?._id || 'new'}`}
-          isOpen={modalOpen}
-          onClose={() => {
-            setModalOpen(false)
-            // a certificate may have been removed from inside the dialog
-            if (tab === 'customers') reloadTab(tab)
-          }}
-          onSave={handleSave}
-          item={editingItem}
-          fields={activeFields}
-          title={editingItem ? `Edit ${activeEntity.singular}` : `New ${activeEntity.singular}`}
-          saving={saving}
-        />
-      )}
 
       <Modal
         isOpen={!!deleteTarget}

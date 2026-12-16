@@ -50,7 +50,7 @@ const fieldInput = (labelRe, nth = 0) => page.locator('label').filter({ hasText:
 async function pick(labelRe, optionText, { nth = 0 } = {}) {
   const root = page.locator('label').filter({ hasText: labelRe }).nth(nth).locator('xpath=..')
   await root.locator('button').first().click()
-  await root.locator('div.absolute button').filter({ hasText: optionText }).first().click()
+  await page.locator('[data-select-menu] button').filter({ hasText: optionText }).first().click()
 }
 const stepBtn = (i) => page.locator('div.overflow-x-auto.border.border-ink\\/25.bg-card button').nth(i)
 const gotoStep = async (i) => { await stepBtn(i).click(); await page.waitForTimeout(200) }
@@ -219,12 +219,12 @@ try {
     await card.getByLabel('Container CBM').fill(String(v.cbm))
     await card.getByLabel('Packages in container').fill(String(v.pkgs))
     await card.locator('label').filter({ hasText: /^VGM method/ }).first().locator('xpath=..').locator('button').first().click()
-    await card.locator('div.absolute button').filter({ hasText: 'Method 2' }).first().click()
+    await page.locator('[data-select-menu] button').filter({ hasText: 'Method 2' }).first().click()
     await card.getByLabel('Packing weight').fill('100')
     await card.getByLabel('VGM declared by').fill('PRDUI Signatory')
     await card.getByLabel('VGM submitted').fill(dt(-2))
     await card.locator('label').filter({ hasText: /^Condition at gate-out/ }).first().locator('xpath=..').locator('button').first().click()
-    await card.locator('div.absolute button').filter({ hasText: 'Sound' }).first().click()
+    await page.locator('[data-select-menu] button').filter({ hasText: 'Sound' }).first().click()
     await card.getByLabel('Gate-out date').fill(dt(-3))
     await card.getByLabel('Gate-in date').fill(dt(-2))
     await card.getByRole('button', { name: /^Save / }).click()

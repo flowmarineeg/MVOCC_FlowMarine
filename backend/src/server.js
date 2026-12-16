@@ -16,6 +16,7 @@ import teamRoutes from './Modules/Team/team.routes.js'
 import roleRoutes from './Modules/RBAC/role.routes.js'
 import permissionRoutes from './Modules/RBAC/permission.routes.js'
 import auditLogRoutes from './Modules/AuditLog/auditLog.routes.js'
+import settingsRoutes from './Modules/Settings/settings.routes.js'
 
 // ─── Master Data Routes ───────────────────────────────────────────────────────
 import containerTypeRoutes from './Modules/MasterData/ContainerType/containerType.routes.js'
@@ -69,6 +70,7 @@ app.use('/api/team', teamRoutes)
 app.use('/api/roles', roleRoutes)
 app.use('/api/permissions', permissionRoutes)
 app.use('/api/audit-logs', auditLogRoutes)
+app.use('/api/settings', settingsRoutes)
 
 // ─── Master Data ──────────────────────────────────────────────────────────────
 app.use('/api/master/container-types', containerTypeRoutes)

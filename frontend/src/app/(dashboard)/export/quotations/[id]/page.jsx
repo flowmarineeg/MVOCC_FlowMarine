@@ -183,7 +183,7 @@ export default function QuotationDetailPage() {
     }
   }
 
-  // Revise: a new -R<n> draft that supersedes this quotation. Duplicate: a fresh FQ number.
+  // Revise: a new -R<n> draft that supersedes this quotation.
   const copyAction = (fn, doneMessage) => async () => {
     setStatusBusy(true)
     try {
@@ -197,7 +197,6 @@ export default function QuotationDetailPage() {
     }
   }
   const handleRevise = copyAction(quotationApi.reviseQuotation, 'Created revision')
-  const handleDuplicate = copyAction(quotationApi.duplicateQuotation, 'Duplicated as')
   const handlePdf = () => quotationApi.downloadPdf(quotation).catch((err) => toast(err.message, 'error'))
 
   const handleConvert = () => {
@@ -234,11 +233,6 @@ export default function QuotationDetailPage() {
           <button onClick={handlePdf} className="flex items-center gap-2 border border-ink/30 px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink/5">
             <FaFilePdf className="text-xs" /> Download PDF
           </button>
-          {canCreate && (
-            <button onClick={handleDuplicate} disabled={statusBusy} className="flex items-center gap-2 border border-ink/30 px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink/5 disabled:opacity-40">
-              <FaCopy className="text-xs" /> Duplicate
-            </button>
-          )}
           {canUpdate && (
             <button onClick={() => setDeleteOpen(true)} disabled={statusBusy} className="flex items-center gap-2 border border-brick/40 px-4 py-2.5 text-sm font-semibold text-brick transition-colors hover:bg-brick/5 disabled:opacity-40">
               <FaTrash className="text-xs" /> Delete
@@ -349,7 +343,6 @@ export default function QuotationDetailPage() {
         submitting={saving}
         canOverrideLock={canApprove}
         onSavePart={handleSavePart}
-        onCustomerCreated={(c) => setCustomers((prev) => [...prev, c])}
       />
 
       {deleteOpen && (

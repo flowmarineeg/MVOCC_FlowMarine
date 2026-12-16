@@ -24,25 +24,6 @@ export const cancelBooking = (id) =>
 export const deleteBooking = (id) =>
   api.delete(`/export/bookings/${id}`).then((r) => r.data)
 
-export const getPreview = (params = {}) =>
-  api.get('/export/bookings/preview', { params }).then((r) => r.data)
-
-export const exportExcel = async (params = {}) => {
-  const res = await api.get('/export/bookings/export-excel', {
-    params,
-    responseType: 'blob',
-  })
-  const url = window.URL.createObjectURL(new Blob([res.data]))
-  const link = document.createElement('a')
-  link.href = url
-  const date = new Date().toISOString().split('T')[0]
-  link.setAttribute('download', `export-bookings-${date}.xlsx`)
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.URL.revokeObjectURL(url)
-}
-
 // MSDS files attached to the booking's quotation (DG attachments).
 export const downloadMsds = async (bookingId, file) => {
   const res = await api.get(`/export/bookings/${bookingId}/msds/${file._id}`, { responseType: 'blob' })

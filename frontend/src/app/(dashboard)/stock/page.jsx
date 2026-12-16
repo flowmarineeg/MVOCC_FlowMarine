@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { FaFileExcel, FaPlus } from 'react-icons/fa'
 import * as stockApi from '@/services/stock'
 import * as masterDataApi from '@/services/masterData'
@@ -10,15 +11,11 @@ import { PageLoader } from '@/components/ui/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
 import Select from '@/components/ui/Select'
 import StockOverviewTable from '@/components/stock/StockOverviewTable'
-import ContainerDetailModal from '@/components/stock/ContainerDetailModal'
-import ImportContainersModal from '@/components/stock/ImportContainersModal'
-import AddStockModal from '@/components/stock/AddStockModal'
 
 export default function StockPage() {
   const { permissions } = useAuth()
   const toast = useToast()
   const canCreate = permissions.includes('masterData:create')
-  const canUpdate = permissions.includes('masterData:update')
 
   const [containerTypes, setContainerTypes] = useState([])
   const [nvoccs, setNvoccs] = useState([])
@@ -28,9 +25,6 @@ export default function StockPage() {
   const [filterDepot, setFilterDepot] = useState('')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
-  const [viewGroup, setViewGroup] = useState(null)
-  const [importOpen, setImportOpen] = useState(false)
-  const [addOpen, setAddOpen] = useState(false)
 
   useEffect(() => {
     Promise.all([masterDataApi.getContainerTypes(), masterDataApi.getNvoccs(), masterDataApi.getDepots()])
@@ -73,18 +67,12 @@ export default function StockPage() {
         </div>
         {canCreate && (
           <div className="flex flex-wrap gap-2 self-start">
-            <button
-              onClick={() => setAddOpen(true)}
-              className="flex items-center gap-2 border border-ink/30 px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink/5"
-            >
+            <Link href="/stock/add" className="flex items-center gap-2 border border-ink/30 px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-ink/5">
               <FaPlus /> Add Stock
-            </button>
-            <button
-              onClick={() => setImportOpen(true)}
-              className="flex items-center gap-2 bg-rust px-4 py-2.5 text-sm font-semibold text-card transition-colors hover:bg-rust-dark"
-            >
+            </Link>
+            <Link href="/stock/import" className="flex items-center gap-2 bg-rust px-4 py-2.5 text-sm font-semibold text-card transition-colors hover:bg-rust-dark">
               <FaFileExcel /> Import Excel
-            </button>
+            </Link>
           </div>
         )}
       </div>
@@ -100,31 +88,8 @@ export default function StockPage() {
       ) : rows.length === 0 ? (
         <EmptyState title="No stock recorded" message="Import an Excel sheet to register container units." />
       ) : (
-        <StockOverviewTable rows={rows} onView={setViewGroup} />
+        <StockOverviewTable rows={rows} />
       )}
-
-      <ContainerDetailModal group={viewGroup} onClose={() => setViewGroup(null)} canUpdate={canUpdate} onChanged={loadOverview} />
-
-      <ImportContainersModal
-        isOpen={importOpen}
-        onClose={() => setImportOpen(false)}
-        onImported={() => {
-          setImportOpen(false)
-          loadOverview()
-        }}
-      />
-
-      <AddStockModal
-        isOpen={addOpen}
-        onClose={() => setAddOpen(false)}
-        containerTypes={containerTypes}
-        nvoccs={nvoccs}
-        depots={depots}
-        onAdded={() => {
-          setAddOpen(false)
-          loadOverview()
-        }}
-      />
     </div>
   )
 }

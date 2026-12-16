@@ -1,6 +1,7 @@
 'use client'
 
 import { FaChevronLeft, FaChevronRight } from 'react-icons/fa'
+import Select from '@/components/ui/Select'
 
 export default function Pagination({ page, pages, total, limit, onPageChange, onLimitChange }) {
   if (pages <= 1 && total <= limit) return null
@@ -8,13 +9,9 @@ export default function Pagination({ page, pages, total, limit, onPageChange, on
     <div className="flex flex-col items-center justify-between gap-3 px-1 py-3 text-sm sm:flex-row">
       <div className="flex items-center gap-2 text-muted">
         <span>Show</span>
-        <select
-          value={limit}
-          onChange={(e) => onLimitChange(Number(e.target.value))}
-          className="border border-ink/30 bg-card px-2 py-1 text-ink focus:outline-none focus:ring-1 focus:ring-rust"
-        >
-          {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        <div className="w-20">
+          <Select size="sm" ariaLabel="Records per page" options={[10, 20, 50, 100].map((n) => ({ value: n, label: String(n) }))} value={limit} onChange={onLimitChange} />
+        </div>
         <span>of <strong className="text-ink">{total}</strong> records</span>
       </div>
       <div className="flex items-center gap-1">
@@ -39,7 +36,7 @@ export default function Pagination({ page, pages, total, limit, onPageChange, on
               <button
                 key={item}
                 onClick={() => onPageChange(item)}
-                className={`flex h-8 w-8 items-center justify-center border text-sm font-semibold transition-colors ${page === item ? 'border-rust bg-rust text-white' : 'border-line text-ink hover:bg-ink/5'}`}
+                className={`flex h-8 w-8 items-center justify-center border text-sm font-semibold transition-colors ${page === item ? 'border-rust bg-rust text-card' : 'border-line text-ink hover:bg-ink/5'}`}
               >
                 {item}
               </button>

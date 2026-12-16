@@ -1,9 +1,10 @@
 'use client'
 
 import { motion } from 'framer-motion'
+import Link from 'next/link'
 import { FaEye } from 'react-icons/fa'
 
-export default function StockOverviewTable({ rows = [], onView }) {
+export default function StockOverviewTable({ rows = [] }) {
   return (
     <div className="overflow-x-auto border border-ink/25 bg-card">
       <table className="w-full text-sm">
@@ -33,13 +34,14 @@ export default function StockOverviewTable({ rows = [], onView }) {
               <td className="px-4 py-3 font-mono text-muted">{row.total}</td>
               <td className="px-4 py-3">
                 <div className="flex items-center justify-end">
-                  <button
-                    onClick={() => onView({ containerType: row.containerType, nvocc: row.nvocc, depot: row.depot })}
+                  <Link
+                    href={`/stock/containers/${row.containerType._id}/${row.nvocc._id}/${row.depot._id}`}
                     className="flex h-8 w-8 items-center justify-center text-muted transition-colors hover:bg-ink/5 hover:text-ink"
                     title="View containers"
+                    aria-label={`View containers: ${row.containerType.code}, ${row.nvocc.name}, ${row.depot.name}`}
                   >
                     <FaEye className="text-xs" />
-                  </button>
+                  </Link>
                 </div>
               </td>
             </motion.tr>

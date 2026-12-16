@@ -1,4 +1,4 @@
-// Sprint 007 — Booking & Job vs the Export PRD (docs/ref.md Steps 1-5), API level.
+// Sprint 007 — Booking & Job vs the Export PRD (docs/archives/ref.md Steps 1-5), API level.
 // Drives the real HTTP API (default :5000). Run: cd e2e && npm run booking:prd
 // Creates E2E-BOOKING-PRD-* data (a temp Egypt port, a temp container type with capacity numbers,
 // stock units, jobs, two temp roles+users) and deletes everything when done.

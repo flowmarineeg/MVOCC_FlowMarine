@@ -304,17 +304,19 @@ export const decrementStock = async (containerTypeId, qty, nvoccId, depotId, boo
   const filter = { containerType: containerTypeId, status: 'available' }
   if (nvoccId) filter.nvocc = nvoccId
   if (depotId) filter.depot = depotId
-  const docs = await Container.find(filter)
-    .sort({ createdAt: 1 })
-    .limit(qty)
-    .select('_id')
-    .lean()
-  if (docs.length === 0) return []
-  await Container.updateMany(
-    { _id: { $in: docs.map((d) => d._id) } },
-    { status: 'allocated', booking: bookingId, containerStatus: 'Empty Assigned' }
-  )
-  return docs.map((d) => d._id) // oldest first
+  // One unit at a time, and only while it is still free: two jobs confirmed at the same moment
+  // can then never be given the same container.
+  const ids = []
+  while (ids.length < qty) {
+    const unit = await Container.findOneAndUpdate(
+      filter,
+      { status: 'allocated', booking: bookingId, containerStatus: 'Empty Assigned' },
+      { sort: { createdAt: 1 }, projection: { _id: 1 } }
+    )
+    if (!unit) break
+    ids.push(unit._id)
+  }
+  return ids // oldest first
 }
 
 // Releases exactly the units this booking holds for this container type —

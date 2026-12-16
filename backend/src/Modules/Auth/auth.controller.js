@@ -45,6 +45,19 @@ export const me = async (req, res, next) => {
   } catch (err) { next(err) }
 }
 
+export const updateProfile = async (req, res, next) => {
+  try {
+    const errors = validationResult(req)
+    if (!errors.isEmpty()) return res.status(400).json({ success: false, errors: errors.array() })
+
+    const data = await service.updateProfile(req.user.id, req.body)
+    await logAction({
+      user: req.user, action: 'UPDATE', resource: 'Auth', resourceId: req.user.id, description: 'Profile name changed', result: 'SUCCESS', ...getRequestMeta(req),
+    })
+    res.json({ success: true, data })
+  } catch (err) { next(err) }
+}
+
 export const forgotPassword = async (req, res, next) => {
   try {
     const errors = validationResult(req)

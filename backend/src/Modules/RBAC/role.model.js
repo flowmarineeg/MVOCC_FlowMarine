@@ -26,4 +26,8 @@ const roleSchema = new mongoose.Schema(
   { timestamps: true }
 )
 
+// Already-seeded databases never re-run the seed, so give the admin system role newer permissions here.
+export const grantAdminPermission = (permission) =>
+  mongoose.model('Role').updateOne({ name: 'admin', isSystem: true }, { $addToSet: { permissions: permission } })
+
 export default mongoose.model('Role', roleSchema)

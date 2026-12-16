@@ -318,7 +318,8 @@ const sendPdf = (res, doc, filename) => {
 
 const logDocument = async (booking, kind, user) => {
   const version = (booking.documents || []).filter((d) => d.kind === kind).length + 1
-  await Booking.updateOne({ _id: booking._id }, { $push: { documents: { kind, version, at: new Date(), by: user?._id || user?.id } } })
+  // timestamps: false — logging a download is not a change to the job (the stale loading-list warning compares updatedAt)
+  await Booking.updateOne({ _id: booking._id }, { $push: { documents: { kind, version, at: new Date(), by: user?._id || user?.id } } }, { timestamps: false })
 }
 
 export const downloadLoadingList = async (req, res, next) => {
@@ -349,7 +350,7 @@ export const downloadHbl = async (req, res, next) => {
   try {
     const { booking, units } = await actions.getDocumentData(req.params.id)
     if (!booking.hblIssuedAt) return res.status(400).json({ success: false, message: 'The HBL has not been issued yet — use the draft B/L' })
-    sendPdf(res, buildHblPdf(booking, units), `hbl-${booking.hblNumber}.pdf`)
+    sendPdf(res, buildHblPdf(booking, units), `hbl-${booking.hblNumber.replace(/[^A-Za-z0-9-]+/g, '_')}.pdf`)
   } catch (err) { next(err) }
 }
 

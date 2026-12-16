@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { FaPlus, FaLock, FaEdit, FaTrash } from 'react-icons/fa'
 import * as rbacApi from '@/services/rbac'
 import { useAuth } from '@/context/AuthContext'
@@ -8,7 +9,6 @@ import { useToast } from '@/components/ui/Toast'
 import { PageLoader } from '@/components/ui/Spinner'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
-import RolePermissionEditor from '@/components/team/RolePermissionEditor'
 
 export default function RolesPage() {
   const { permissions } = useAuth()
@@ -20,9 +20,6 @@ export default function RolesPage() {
   const [roles, setRoles] = useState([])
   const [catalog, setCatalog] = useState([])
   const [loading, setLoading] = useState(true)
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [editingRole, setEditingRole] = useState(null)
-  const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -40,33 +37,6 @@ export default function RolesPage() {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  const openCreate = () => {
-    setEditingRole(null)
-    setEditorOpen(true)
-  }
-
-  const openEdit = (role) => {
-    setEditingRole(role)
-    setEditorOpen(true)
-  }
-
-  const handleSave = async (data) => {
-    setSaving(true)
-    try {
-      if (editingRole) {
-        await rbacApi.updateRole(editingRole._id, data)
-        toast('Role updated', 'success')
-      } else {
-        await rbacApi.createRole(data)
-        toast('Role created', 'success')
-      }
-      setEditorOpen(false)
-      load()
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const handleDelete = async () => {
     setDeleting(true)
@@ -91,12 +61,12 @@ export default function RolesPage() {
           <p className="mt-1 text-sm text-muted">Permission matrix for each role</p>
         </div>
         {canCreate && (
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 self-start bg-rust px-4 py-2.5 text-sm font-semibold text-card transition-colors hover:bg-rust-dark"
+          <Link
+            href="/team/roles/new"
+            className="flex items-center gap-2 self-start rounded-lg bg-rust px-4 py-2.5 text-sm font-semibold text-card transition-colors hover:bg-rust-dark"
           >
             <FaPlus /> New role
-          </button>
+          </Link>
         )}
       </div>
 
@@ -115,13 +85,13 @@ export default function RolesPage() {
                 </div>
                 <div className="flex items-center gap-1">
                   {canUpdate && (
-                    <button
-                      onClick={() => openEdit(role)}
-                      className="flex h-8 w-8 items-center justify-center text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                    <Link
+                      href={`/team/roles/${role._id}`}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-ink/5 hover:text-ink"
                       title="Edit"
                     >
                       <FaEdit className="text-xs" />
-                    </button>
+                    </Link>
                   )}
                   {canDelete && !role.isSystem && (
                     <button
@@ -142,16 +112,6 @@ export default function RolesPage() {
           ))}
         </div>
       )}
-
-      <RolePermissionEditor
-        key={editingRole?._id || 'new'}
-        isOpen={editorOpen}
-        onClose={() => setEditorOpen(false)}
-        onSave={handleSave}
-        role={editingRole}
-        permissionsCatalog={catalog}
-        saving={saving}
-      />
 
       <Modal
         isOpen={!!deleteTarget}

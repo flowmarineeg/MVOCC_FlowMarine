@@ -56,8 +56,8 @@ const fieldInput = (labelRe, nth = 0) => page.locator('label').filter({ hasText:
 async function pick(labelRe, optionText, { nth = 0, search } = {}) {
   const root = page.locator('label').filter({ hasText: labelRe }).nth(nth).locator('xpath=..')
   await root.locator('button').first().click()
-  if (search) await root.locator('input[placeholder="Search..."]').fill(search)
-  await root.locator('div.absolute button').filter({ hasText: optionText }).first().click()
+  if (search) await page.locator('[data-select-menu] input[placeholder="Search..."]').fill(search)
+  await page.locator('[data-select-menu] button').filter({ hasText: optionText }).first().click()
 }
 const stepBtn = (i) => page.locator('div.overflow-x-auto.border.border-ink\\/25.bg-card button').nth(i)
 const gotoStep = async (i) => { await stepBtn(i).click(); await page.waitForTimeout(150) }
@@ -194,7 +194,7 @@ try {
 
   // Containers are on step 1 for a job without a quotation; client identity (step 2) still empty -> submit must jump to step 2
   await page.locator('button', { hasText: 'Select container type' }).first().click()
-  await page.locator('div.absolute button', { hasText: '20DC' }).first().click()
+  await page.locator('[data-select-menu] button', { hasText: '20DC' }).first().click()
   await page.locator('input[placeholder="Qty"]').first().fill('2')
   await page.getByRole('button', { name: 'Create booking' }).click()
   check('client fields missing -> submit jumps to step 2 with the client-name error', await vis(page.getByText('Client name is required'), 3000) && await page.getByText('Header & Job Info').isVisible())
@@ -419,14 +419,14 @@ try {
   await pick(/^Vessel Operator/, `${RUN}-VO`)
   const vesselRoot = page.locator('label', { hasText: /^Vessel Name/ }).locator('xpath=..')
   await vesselRoot.locator('button').first().click()
-  const vesselOpts = await vesselRoot.locator('div.absolute button').allTextContents()
+  const vesselOpts = await page.locator('[data-select-menu] button').allTextContents()
   check('Vessel Name is a master-data list filtered by the chosen VO', vesselOpts.some((t) => t.includes('MV Alpha')) && !vesselOpts.some((t) => t.includes('MV Other')), vesselOpts.join('|'))
-  await vesselRoot.locator('div.absolute button').filter({ hasText: 'MV Alpha' }).first().click()
+  await page.locator('[data-select-menu] button').filter({ hasText: 'MV Alpha' }).first().click()
   const contactRoot = page.locator('label', { hasText: /^VO Contact Person/ }).locator('xpath=..')
   await contactRoot.locator('button').first().click()
-  const contactOpts = await contactRoot.locator('div.absolute button').allTextContents()
+  const contactOpts = await page.locator('[data-select-menu] button').allTextContents()
   check('VO Contact Person lists the chosen VO\'s contacts from master data', contactOpts.some((t) => t.includes('VO Alice')) && contactOpts.some((t) => t.includes('VO Bob')), contactOpts.join('|'))
-  await contactRoot.locator('div.absolute button').filter({ hasText: 'VO Bob' }).first().click()
+  await page.locator('[data-select-menu] button').filter({ hasText: 'VO Bob' }).first().click()
 
   await page.getByRole('button', { name: 'Create booking' }).click()
   await page.waitForURL(/\/export\/bookings\/[0-9a-f]{24}$/, { timeout: 30000 }).catch(() => {})
@@ -462,21 +462,9 @@ try {
   // This filter Select has no `label` prop (just a bare placeholder button),
   // unlike the labeled form fields `pick()` targets elsewhere in this file.
   await page.locator('button', { hasText: 'All Statuses' }).click()
-  await page.locator('div.absolute button', { hasText: 'Pending' }).first().click()
+  await page.locator('[data-select-menu] button', { hasText: 'Pending' }).first().click()
   check('status=Pending filter still shows both (both pending)', await waitUntil(async () => (await page.locator('tbody tr').filter({ hasText: RUN }).filter({ hasText: /alpha|beta/ }).count()) === 2))
   await page.screenshot({ path: fileURLToPath(new URL(`./shots/${RUN}-list.png`, import.meta.url)), fullPage: true })
-
-  // ─── 11. Preview page + Excel export ───────────────────────────────────
-  await page.goto(`${WEB}/export/preview`)
-  await page.getByPlaceholder('Search job no / client').fill(RUN)
-  check('preview page shows a summary header and the filtered rows', await waitUntil(async () =>
-    (await page.getByText('Export Excel').isVisible().catch(() => false)) && (await page.locator('table tbody tr').count()) >= 1
-  ))
-  const [download] = await Promise.all([
-    page.waitForEvent('download', { timeout: 15000 }),
-    page.getByRole('button', { name: 'Export Excel' }).click(),
-  ])
-  check('Export Excel triggers a real .xlsx download', /export-bookings-.*\.xlsx$/.test(download.suggestedFilename()), download.suggestedFilename())
 
   // ─── 12. Sidebar shows one "Booking & Job" entry, no separate "B&L" ────
   const navLabels = await page.locator('nav a span').allTextContents()

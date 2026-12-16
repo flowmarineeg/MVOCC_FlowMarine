@@ -1,4 +1,4 @@
-// Sprint 007 — the documents of Step 5 (docs/ref.md section 10, Actions).
+// Sprint 007 — the documents of Step 5 (docs/archives/ref.md section 10, Actions).
 //   * Terminal Loading List  -> Excel (exceljs)
 //   * DG Manifest            -> PDF   (pdfkit)
 //   * Draft / final HBL      -> PDF   (pdfkit)

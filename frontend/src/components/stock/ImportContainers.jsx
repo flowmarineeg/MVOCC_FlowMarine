@@ -1,8 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { FaTimes, FaFileExcel, FaDownload, FaCheckCircle } from 'react-icons/fa'
+import { FaFileExcel, FaDownload, FaCheckCircle } from 'react-icons/fa'
 import * as stockApi from '@/services/stock'
 import { useToast } from '@/components/ui/Toast'
 import Spinner from '@/components/ui/Spinner'
@@ -21,7 +20,7 @@ const STATUS_LABEL = {
   duplicate: 'Duplicate',
 }
 
-export default function ImportContainersModal({ isOpen, onClose, onImported }) {
+export default function ImportContainers() {
   const toast = useToast()
   const [file, setFile] = useState(null)
   const [previewing, setPreviewing] = useState(false)
@@ -33,11 +32,6 @@ export default function ImportContainersModal({ isOpen, onClose, onImported }) {
     setFile(null)
     setPreview(null)
     setResult(null)
-  }
-
-  const handleClose = () => {
-    reset()
-    onClose()
   }
 
   const handleFileChange = async (e) => {
@@ -70,7 +64,6 @@ export default function ImportContainersModal({ isOpen, onClose, onImported }) {
       const data = await stockApi.commitImportContainers(payload)
       setResult(data)
       toast(`${data.createdCount} container(s) imported`, 'success')
-      onImported?.()
     } catch (err) {
       toast(err.message, 'error')
     } finally {
@@ -91,40 +84,16 @@ export default function ImportContainersModal({ isOpen, onClose, onImported }) {
   const duplicateCount = preview?.rows.filter((r) => r.status === 'duplicate').length || 0
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-ink/40"
-            onClick={handleClose}
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.15 }}
-            className="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col border border-ink/30 bg-card p-6 shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="font-display text-lg font-bold uppercase tracking-wide text-ink">Import Container Stock</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                  Upload an Excel sheet, review the preview below, then confirm. Row 1 is treated as a header and skipped.
-                </p>
-              </div>
-              <button onClick={handleClose} className="text-muted transition-colors hover:text-ink">
-                <FaTimes />
-              </button>
-            </div>
+    <section data-testid="form-panel" className="card-surface border border-line bg-card p-5 sm:p-6">
+      <p className="text-sm leading-relaxed text-muted">
+        Upload an Excel sheet, review the preview below, then confirm. Row 1 is treated as a header and skipped.
+      </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <label className="flex cursor-pointer items-center gap-2 border border-dashed border-ink/35 bg-paper px-4 py-2.5 text-sm text-muted transition-colors hover:border-rust hover:text-ink">
                 <FaFileExcel />
                 {file ? file.name : 'Choose .xlsx / .xls file'}
-                <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleFileChange} />
+                <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleFileChange} onClick={(e) => { e.target.value = '' }} />
               </label>
               <button
                 onClick={handleDownloadTemplate}
@@ -134,7 +103,7 @@ export default function ImportContainersModal({ isOpen, onClose, onImported }) {
               </button>
             </div>
 
-            <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
+            <div className="mt-4">
               {previewing ? (
                 <div className="flex items-center justify-center gap-3 py-10">
                   <Spinner size="sm" />
@@ -203,27 +172,27 @@ export default function ImportContainersModal({ isOpen, onClose, onImported }) {
               )}
             </div>
 
-            <div className="mt-6 flex justify-end gap-3 border-t border-line pt-4">
-              <button
-                onClick={handleClose}
-                disabled={importing}
-                className="border border-ink/30 px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
-              >
-                Close
-              </button>
-              {preview && !result && (
-                <button
-                  onClick={handleImport}
-                  disabled={validCount === 0 || importing}
-                  className="bg-rust px-4 py-2 text-sm font-semibold text-card transition-colors hover:bg-rust-dark disabled:opacity-50"
-                >
-                  {importing ? 'Importing…' : `Import ${validCount} valid row(s)`}
-                </button>
-              )}
-            </div>
-          </motion.div>
+
+      {preview && (
+        <div className="mt-6 flex justify-end gap-3 border-t border-line pt-4">
+          <button
+            onClick={reset}
+            disabled={importing}
+            className="border border-ink/30 px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
+          >
+            {result ? 'Import another file' : 'Clear'}
+          </button>
+          {!result && (
+            <button
+              onClick={handleImport}
+              disabled={validCount === 0 || importing}
+              className="bg-rust px-4 py-2 text-sm font-semibold text-card transition-colors hover:bg-rust-dark disabled:opacity-50"
+            >
+              {importing ? 'Importing…' : `Import ${validCount} valid row(s)`}
+            </button>
+          )}
         </div>
       )}
-    </AnimatePresence>
+    </section>
   )
 }
